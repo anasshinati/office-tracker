@@ -203,3 +203,8 @@ div.rev textarea{color:var(--ink)}
 .group .gh .gt .lt{background:#fff;color:var(--danger);padding:0 8px;border-radius:99px}
 .group .gh .chev{color:#fff}
 .group .glist{border-inline-start-color:var(--gc)}
+
+/* شعار المكتب في شاشة الدخول (أسود شفاف، يُعكس في الوضع الداكن) */
+.logo-office{display:block;margin:0 auto 12px;width:min(210px,60%);height:auto}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .logo-office{filter:invert(1)}}
+:root[data-theme="dark"] .logo-office{filter:invert(1)}
