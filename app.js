@@ -217,8 +217,8 @@ function renderManager() {
       const name = sid ? staffName(sid) : 'بدون موظف';
       const nAct = all.filter(isActive).length, nLate = all.filter(isLate).length, due = owed(all);
       const open = !S.collapsed[sid];
-      return `<section class="group"><button class="gh" data-act="toggle-group" data-id="${esc(sid)}" aria-expanded="${open}">` +
-        `<span class="av" aria-hidden="true" style="background:${colorOf(sid)};color:#fff">${esc(name.trim().charAt(0))}</span>` +
+      return `<section class="group" style="--gc:${colorOf(sid)}"><button class="gh" data-act="toggle-group" data-id="${esc(sid)}" aria-expanded="${open}">` +
+        `<span class="av" aria-hidden="true">${esc(name.trim().charAt(0))}</span>` +
         `<span class="gt"><b>${esc(name)}</b><small>${nAct} مشروع نشط${nLate ? ` · <i class="lt">${nLate} متأخر</i>` : ''}${due ? ` · مستحق له ${lyd(due)}` : ''}</small></span>` +
         `<span class="chev">${open ? '▾' : '◂'}</span></button>` +
         (open ? `<div class="glist">${items.map(p => card(p, 'm')).join('')}</div>` : '') + '</section>';

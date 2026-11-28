@@ -194,3 +194,12 @@ div.rev textarea{color:var(--ink)}
 .swatches{display:flex;flex-wrap:wrap;gap:10px;padding:0 0 14px}
 .sw{width:40px;height:40px;border-radius:50%;border:3px solid var(--surface);cursor:pointer;padding:0;box-shadow:0 0 0 1px var(--line)}
 .sw.on{box-shadow:0 0 0 3px var(--ink)}
+
+/* رأس مجموعة الموظف بلونه كامل */
+.group .gh{background:var(--gc);border-color:var(--gc);color:#fff}
+.group .gh:hover{filter:brightness(1.08);border-color:var(--gc)}
+.group .gh .av{background:rgba(255,255,255,.25);color:#fff}
+.group .gh .gt small{color:rgba(255,255,255,.92)}
+.group .gh .gt .lt{background:#fff;color:var(--danger);padding:0 8px;border-radius:99px}
+.group .gh .chev{color:#fff}
+.group .glist{border-inline-start-color:var(--gc)}
