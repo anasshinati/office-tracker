@@ -1,7 +1,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, signOut }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getFirestore, collection, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot, query, where }
+import { getFirestore, collection, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot, query, where, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
 
@@ -75,6 +75,7 @@ function dueInfo(p) {
 }
 const fmt = n => (Math.round(n * 1000) / 1000).toLocaleString('en-US', { maximumFractionDigits: 3 });
 const lyd = n => fmt(n) + ' د.ل';
+const tms = v => (v && typeof v.toMillis === 'function') ? v.toMillis() : (Number(v) || 0);
 const feeOf = p => Number(p.fee) > 0 ? Number(p.fee) : 0;
 const owed = list => list.filter(p => p.status === 'done' && !p.paid).reduce((s, p) => s + feeOf(p), 0);
 const received = list => list.filter(p => p.paid).reduce((s, p) => s + feeOf(p), 0);
@@ -342,7 +343,7 @@ document.addEventListener('click', e => {
       break;
     }
     case 'staff-yes': S.confirmStaff = null; run(() => deleteDoc(doc(db, 'users', id)), 'تمت إزالة الموظف'); break;
-    case 'next': run(() => updateDoc(doc(db, 'projects', id), { status: el.dataset.to, updatedAt: Date.now() }), el.dataset.to === 'review' ? 'أُرسل للمراجعة' : 'تم تحديث الحالة'); break;
+    case 'next': run(() => updateDoc(doc(db, 'projects', id), el.dataset.to === 'review' ? { status: 'review', submittedAt: serverTimestamp(), updatedAt: Date.now() } : { status: el.dataset.to, updatedAt: Date.now() }), el.dataset.to === 'review' ? 'أُرسل للمراجعة' : 'تم تحديث الحالة'); break;
     case 'note-edit': S.noteEdit[id] = true; S.drafts[id] = (proj && proj.progress) || ''; render(); setTimeout(() => { const t = $('n-' + id); if (t) t.focus(); }, 0); break;
     case 'note-cancel': delete S.noteEdit[id]; delete S.drafts[id]; render(); break;
     case 'note-save': {
@@ -362,7 +363,13 @@ document.addEventListener('change', e => {
       S.revEdit[id] = true; S.drafts['r' + id] = (pr && pr.revisionNote) || '';
     }
     const upd = { status: val, updatedAt: Date.now() };
-    if (val === 'done') upd.doneAt = Date.now(); else upd.doneAt = 0;
+    const cur = S.projects.find(p => p.id === id);
+    if (val === 'done') {
+      // التسليم يُحسب من آخر مرة أرسل فيها الموظف المشروع للمراجعة، إذا كان المشروع الآن عند المراجعة
+      const sub = cur && cur.status === 'review' ? tms(cur.submittedAt) : 0;
+      upd.doneAt = sub || Date.now();
+    } else upd.doneAt = 0;
+    if (val === 'review') upd.submittedAt = Date.now();
     run(() => updateDoc(doc(db, 'projects', id), upd), val === 'revision' ? 'اكتب التعديلات المطلوبة للموظف' : 'تم تحديث الحالة');
   }
 });

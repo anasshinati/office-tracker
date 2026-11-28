@@ -33,7 +33,9 @@ service cloud.firestore {
         isStaff()
         && resource.data.assignee == request.auth.uid
         && resource.data.status != 'done'
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'progress', 'updatedAt'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'progress', 'updatedAt', 'submittedAt'])
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['submittedAt'])
+            || (request.resource.data.status == 'review' && request.resource.data.submittedAt == request.time))
         && request.resource.data.status in ['new', 'doing', 'review']
       );
     }
