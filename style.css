@@ -160,3 +160,11 @@ div.rev textarea{color:var(--ink)}
 
 .dur{font-size:.92rem}
 .dur span{color:var(--muted);font-size:.85rem}
+
+/* الزبائن */
+.cnotes{margin:0;font-size:.92rem;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--s-doing-bg);color:var(--s-doing-fg);border-radius:8px;padding:8px 12px}
+.cnotes .lbl{color:inherit;opacity:.85}
+.client-row{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 16px;display:flex;flex-direction:column;gap:8px}
+.client-row p{margin:0}
+.ch{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.ch b{font-size:1.05rem}

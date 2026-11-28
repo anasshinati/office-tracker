@@ -1,7 +1,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, signOut }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getFirestore, collection, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot, query, where, serverTimestamp }
+import { getFirestore, collection, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot, query, where, serverTimestamp, writeBatch }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
 
@@ -15,7 +15,7 @@ const FAKE_DOMAIN = '@office.local';
 
 const S = {
   uid: null, manager: false, me: null, projects: [], staff: [], pLoaded: false, sLoaded: false,
-  tab: 'projects', fStaff: 'all', fStatus: 'active', editing: null, confirmDel: null, confirmStaff: null, confirmPay: null, revEdit: {},
+  tab: 'projects', fStaff: 'all', fStatus: 'active', editing: null, confirmDel: null, confirmStaff: null, confirmPay: null, revEdit: {}, clients: [], editingClient: null, confirmClient: null,
   noteEdit: {}, drafts: {}, pending: false, subs: []
 };
 
@@ -136,6 +136,7 @@ function card(p, mode) {
     } else if (p.revisionNote) h += `<p class="rev"><span class="lbl">التعديلات المطلوبة</span>${esc(p.revisionNote)}</p>`;
     else if (mode === 'm') h += `<p class="rev"><span class="lbl">التعديلات المطلوبة</span>لم تكتب التفاصيل بعد.</p>`;
   }
+  if (p.clientNotes) h += `<p class="cnotes"><span class="lbl">ملاحظات ثابتة عن ${esc(p.client || 'الزبون')} (التزم بها)</span>${esc(p.clientNotes)}</p>`;
   if (p.notes) h += `<p class="notes"><span class="lbl">المطلوب</span>${esc(p.notes)}</p>`;
   if (p.progress && !(mode === 'e' && S.noteEdit[p.id])) h += `<p class="notes"><span class="lbl">${mode === 'm' ? 'تحديث الموظف' : 'ملاحظتك'}</span>${esc(p.progress)}</p>`;
   if (link) h += `<a href="${esc(link)}" target="_blank" rel="noopener">فتح ملفات المشروع</a>`;
@@ -173,6 +174,9 @@ function card(p, mode) {
 function renderManager() {
   $('tabP').setAttribute('aria-selected', S.tab === 'projects');
   $('tabS').setAttribute('aria-selected', S.tab === 'staff');
+  $('tabC').setAttribute('aria-selected', S.tab === 'clients');
+  $('paneClients').hidden = S.tab !== 'clients';
+  renderClients();
   $('paneProjects').hidden = S.tab !== 'projects';
   $('paneStaff').hidden = S.tab !== 'staff';
   const P = S.projects;
@@ -208,6 +212,29 @@ function renderManager() {
   }).join('');
   fillAssignee();
 }
+function renderClients() {
+  const cl = S.clients, el = $('clientList');
+  if (!cl.length) el.innerHTML = '<div class="empty"><strong>ما سجلت أي زبون بعد</strong>سجّل الزبائن الثابتين مع ملاحظاتهم، وتظهر تلقائياً للموظف في كل مشروع لهذا الزبون.</div>';
+  else el.innerHTML = cl.map(c => {
+    const n = S.projects.filter(p => p.clientId === c.id).length;
+    const del = S.confirmClient === c.id
+      ? `<button class="btn small danger solid" data-act="client-yes" data-id="${esc(c.id)}">تأكيد الحذف</button><button class="btn small" data-act="client-no">إلغاء</button>`
+      : `<button class="btn small danger" data-act="client-del" data-id="${esc(c.id)}">حذف</button>`;
+    return `<div class="client-row"><div class="ch"><b>${esc(c.name)}</b><span class="muted">${n} مشروع</span></div>` +
+      (c.notes ? `<p class="cnotes">${esc(c.notes)}</p>` : '<p class="muted">بدون ملاحظات.</p>') +
+      `<div class="acts"><button class="btn small" data-act="client-edit" data-id="${esc(c.id)}">تعديل</button>${del}</div></div>`;
+  }).join('');
+  fillClients();
+}
+function fillClients() {
+  const sel = $('fClientSel'), cur = sel.value;
+  sel.innerHTML = '<option value="">زبون غير مسجل (اكتب الاسم)</option>' + S.clients.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
+  sel.value = cur; if (sel.value !== cur) sel.value = '';
+  $('fClient').hidden = sel.value !== '';
+  const c = S.clients.find(x => x.id === sel.value);
+  $('fClientHint').hidden = !(c && c.notes);
+  $('fClientHint').textContent = c && c.notes ? 'ملاحظات الزبون الثابتة بتظهر للموظف تلقائياً: ' + c.notes : '';
+}
 function fillAssignee() {
   const sel = $('fAssignee'), cur = sel.value;
   sel.innerHTML = '<option value="">— بدون موظف —</option>' + S.staff.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
@@ -217,7 +244,10 @@ function openForm(p) {
   S.editing = p ? p.id : 'new';
   $('formTitle').textContent = p ? 'تعديل المشروع' : 'مشروع جديد';
   $('fName').value = p ? p.name || '' : '';
+  fillClients();
+  $('fClientSel').value = p && p.clientId && S.clients.some(c => c.id === p.clientId) ? p.clientId : '';
   $('fClient').value = p ? p.client || '' : '';
+  fillClients();
   $('fType').value = p && p.type ? p.type : TYPES[0];
   fillAssignee();
   $('fAssignee').value = p ? p.assignee || '' : (S.fStaff !== 'all' ? S.fStaff : '');
@@ -272,7 +302,7 @@ document.addEventListener('focusout', () => { if (S.pending) { S.pending = false
 function stopSubs() { S.subs.forEach(u => { try { u(); } catch (e) { } }); S.subs = []; }
 function resetState() {
   stopSubs();
-  Object.assign(S, { uid: null, manager: false, me: null, projects: [], staff: [], pLoaded: false, sLoaded: false, tab: 'projects', fStaff: 'all', fStatus: 'active', editing: null, confirmDel: null, confirmStaff: null, confirmPay: null, revEdit: {}, noteEdit: {}, drafts: {} });
+  Object.assign(S, { uid: null, manager: false, me: null, projects: [], staff: [], pLoaded: false, sLoaded: false, tab: 'projects', fStaff: 'all', fStatus: 'active', editing: null, confirmDel: null, confirmStaff: null, confirmPay: null, revEdit: {}, clients: [], editingClient: null, confirmClient: null, noteEdit: {}, drafts: {} });
   closeForm();
 }
 function startApp() {
@@ -283,6 +313,9 @@ function startApp() {
   const mapDocs = snap => snap.docs.map(d => ({ id: d.id, ...d.data() }));
   if (S.manager) {
     S.subs.push(onSnapshot(collection(db, 'projects'), snap => { S.projects = mapDocs(snap); S.pLoaded = true; render(); }, onErr));
+    S.subs.push(onSnapshot(collection(db, 'clients'), snap => {
+      S.clients = mapDocs(snap).sort((x, y) => (x.name || '').localeCompare(y.name || '', 'ar')); render();
+    }, e => console.error(e)));
     S.subs.push(onSnapshot(collection(db, 'users'), snap => {
       S.staff = mapDocs(snap).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0)); S.sLoaded = true; render();
     }, onErr));
@@ -335,6 +368,16 @@ document.addEventListener('click', e => {
     case 'pay-no': S.confirmPay = null; render(); break;
     case 'pay-yes': S.confirmPay = null; run(() => updateDoc(doc(db, 'projects', id), { paid: true, paidAt: Date.now(), updatedAt: Date.now() }), 'تم تسجيل التسديد'); break;
     case 'unpay': run(() => updateDoc(doc(db, 'projects', id), { paid: false, paidAt: 0, updatedAt: Date.now() }), 'تم إلغاء التسديد'); break;
+    case 'client-edit': {
+      const c = S.clients.find(x => x.id === id); if (!c) break;
+      S.editingClient = id; $('cName').value = c.name || ''; $('cNotes').value = c.notes || '';
+      $('clientFormTitle').textContent = 'تعديل زبون';
+      $('clientForm').scrollIntoView({ behavior: 'smooth', block: 'start' }); $('cName').focus({ preventScroll: true }); break;
+    }
+    case 'client-cancel': S.editingClient = null; $('clientForm').reset(); $('clientFormTitle').textContent = 'إضافة زبون'; break;
+    case 'client-del': S.confirmClient = id; render(); break;
+    case 'client-no': S.confirmClient = null; render(); break;
+    case 'client-yes': S.confirmClient = null; run(() => deleteDoc(doc(db, 'clients', id)), 'تم حذف الزبون (مشاريعه الحالية تحتفظ بملاحظاته)'); break;
     case 'staff-del': S.confirmStaff = id; render(); break;
     case 'staff-no': S.confirmStaff = null; render(); break;
     case 'staff-reset': {
@@ -426,10 +469,12 @@ $('setupForm').addEventListener('submit', async e => {
 $('projForm').addEventListener('submit', e => {
   e.preventDefault();
   const name = $('fName').value.trim(); if (!name) { $('fName').focus(); return; }
+  const clientSel = $('fClientSel').value, cObj = S.clients.find(c => c.id === clientSel);
+  const clientName = cObj ? cObj.name : $('fClient').value.trim(), clientNotes = cObj ? (cObj.notes || '') : '';
   const link = $('fLink').value.trim();
   if (link && !/^https:\/\//.test(link)) { toast('الرابط لازم يبدأ بـ https://', true); return; }
   const data = {
-    name, client: $('fClient').value.trim(), type: $('fType').value, assignee: $('fAssignee').value,
+    name, client: clientName, clientId: clientSel, clientNotes: clientNotes, type: $('fType').value, assignee: $('fAssignee').value,
     due: $('fDue').value, priority: $('fPrio').value, link, fee: Math.max(0, parseFloat($('fFee').value) || 0), notes: $('fNotes').value.trim(), updatedAt: Date.now()
   };
   const editing = S.editing, btn = $('btnSave'); btn.disabled = true;
@@ -437,6 +482,23 @@ $('projForm').addEventListener('submit', e => {
     ? () => addDoc(collection(db, 'projects'), { ...data, status: 'new', paid: false, createdAt: Date.now() })
     : () => updateDoc(doc(db, 'projects', editing), data);
   run(job, editing === 'new' ? 'تمت إضافة المشروع' : 'تم حفظ التعديل').then(ok => { btn.disabled = false; if (ok) closeForm(); });
+});
+
+$('fClientSel').addEventListener('change', fillClients);
+$('clientForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const name = $('cName').value.trim(), notes = $('cNotes').value.trim(); if (!name) return;
+  const editing = S.editingClient, btn = $('btnClient'); btn.disabled = true;
+  const ok = await run(async () => {
+    if (!editing) { await addDoc(collection(db, 'clients'), { name, notes, createdAt: Date.now() }); return; }
+    await updateDoc(doc(db, 'clients', editing), { name, notes });
+    // حدّث المشاريع الحالية لهذا الزبون حتى تظهر الملاحظات الجديدة للموظف
+    const batch = writeBatch(db); let n = 0;
+    S.projects.filter(p => p.clientId === editing && p.status !== 'done').forEach(p => { batch.update(doc(db, 'projects', p.id), { client: name, clientNotes: notes }); n++; });
+    if (n) await batch.commit();
+  }, editing ? 'تم حفظ الزبون وتحديث مشاريعه الحالية' : 'تمت إضافة الزبون');
+  btn.disabled = false;
+  if (ok) { S.editingClient = null; $('clientForm').reset(); $('clientFormTitle').textContent = 'إضافة زبون'; }
 });
 
 let secAuth = null;

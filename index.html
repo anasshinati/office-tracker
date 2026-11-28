@@ -80,6 +80,7 @@
     <section id="manager" hidden>
       <nav class="tabs" role="tablist">
         <button class="tab" role="tab" data-act="tab" data-tab="projects" id="tabP">المشاريع</button>
+        <button class="tab" role="tab" data-act="tab" data-tab="clients" id="tabC">الزبائن</button>
         <button class="tab" role="tab" data-act="tab" data-tab="staff" id="tabS">الموظفون</button>
       </nav>
 
@@ -92,7 +93,9 @@
           <h2 id="formTitle">مشروع جديد</h2>
           <div class="grid">
             <div class="fld full"><label for="fName">اسم المشروع</label><input id="fName" maxlength="120" placeholder="مثال: فيلا السيد أحمد، الواجهة الأمامية" required></div>
-            <div class="fld"><label for="fClient">العميل</label><input id="fClient" maxlength="80"></div>
+            <div class="fld"><label for="fClientSel">الزبون</label><select id="fClientSel"></select>
+              <input id="fClient" maxlength="80" placeholder="اسم الزبون" style="margin-top:6px">
+              <small id="fClientHint" class="muted" hidden></small></div>
             <div class="fld"><label for="fType">نوع العمل</label><select id="fType"></select></div>
             <div class="fld"><label for="fAssignee">الموظف المسؤول</label><select id="fAssignee"></select></div>
             <div class="fld"><label for="fDue">موعد التسليم</label><input id="fDue" type="date"></div>
@@ -111,6 +114,22 @@
         <div class="chips" id="staffChips" aria-label="تصفية حسب الموظف"></div>
         <div class="chips" id="statusChips" aria-label="تصفية حسب الحالة"></div>
         <div class="list" id="mList"></div>
+      </div>
+
+      <div id="paneClients" hidden>
+        <form id="clientForm" class="panel">
+          <h2 id="clientFormTitle">إضافة زبون</h2>
+          <div class="grid">
+            <div class="fld full"><label for="cName">اسم الزبون</label><input id="cName" maxlength="80" required></div>
+            <div class="fld full"><label for="cNotes">ملاحظات ثابتة (تظهر للموظف في كل مشاريعه)</label>
+              <textarea id="cNotes" maxlength="2000" placeholder="مثال: يحب الإضاءة الدافئة، ما يحب اللون الأسود، دايماً يطلب زاوية ليلية…"></textarea></div>
+            <div class="full form-acts" style="margin-top:0">
+              <button class="btn primary" type="submit" id="btnClient">حفظ</button>
+              <button class="btn" type="button" data-act="client-cancel">إلغاء</button>
+            </div>
+          </div>
+        </form>
+        <div class="list" id="clientList"></div>
       </div>
 
       <div id="paneStaff" hidden>

@@ -26,6 +26,10 @@ service cloud.firestore {
       allow create, update, delete: if isManager();
     }
 
+    match /clients/{clientId} {
+      allow read, write: if isManager();
+    }
+
     match /projects/{projectId} {
       allow read: if isManager() || (isStaff() && resource.data.assignee == request.auth.uid);
       allow create, delete: if isManager();
