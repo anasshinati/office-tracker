@@ -1,3 +1,4 @@
+@font-face{font-family:'DIN Next Arabic';src:url('fonts/din-next-arabic.woff2') format('woff2');font-weight:400;font-style:normal;font-display:swap}
 /* Layout: single narrow column (phone first). Manager: tabs > stats > filters > project rows. Employee: own projects only, sorted by due date. */
 :root{
   --bg:#ffffff; --surface:#ffffff; --ink:#111111; --muted:#5c5c5c; --line:#d9d9d9;
@@ -8,7 +9,7 @@
   --s-done-fg:#1b6340; --s-done-bg:#d6eee0;
   --hot-fg:#b4330b; --hot-bg:#fde1d6;
   --s-revision-fg:#6b2fa0; --s-revision-bg:#ecdcf8; --late-bg:#b3261e; --late-fg:#ffffff;
-  --font:'IBM Plex Sans Arabic','Segoe UI',Tahoma,Arial,sans-serif;
+  --font:'DIN Next Arabic','Segoe UI',Tahoma,Arial,sans-serif;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --bg:#1f1f1f; --surface:#2a2a2a; --ink:#f2f2f2; --muted:#a3a3a3; --line:#424242;
