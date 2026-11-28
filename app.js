@@ -39,7 +39,7 @@ function effectiveDark() {
 function paintThemeBtn() {
   const dark = effectiveDark();
   document.querySelectorAll('.theme-btn').forEach(b => { b.innerHTML = dark ? SUN : MOON; b.setAttribute('aria-label', dark ? 'الوضع الفاتح' : 'الوضع الداكن'); b.title = dark ? 'الوضع الفاتح' : 'الوضع الداكن'; });
-  const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', dark ? '#0e161c' : '#1d5f8a');
+  const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', dark ? '#1f1f1f' : '#ffffff');
 }
 function toggleTheme() {
   const mode = effectiveDark() ? 'light' : 'dark';

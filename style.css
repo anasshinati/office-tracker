@@ -1,9 +1,9 @@
 /* Layout: single narrow column (phone first). Manager: tabs > stats > filters > project rows. Employee: own projects only, sorted by due date. */
 :root{
-  --bg:#eff1f3; --surface:#ffffff; --ink:#14212b; --muted:#586873; --line:#d5dbe0;
-  --accent:#1d5f8a; --accent-ink:#ffffff; --danger:#b3261e; --field:#f6f8f9;
-  --s-new-fg:#4b5a64; --s-new-bg:#e4e8eb;
-  --s-doing-fg:#17557d; --s-doing-bg:#d9eaf6;
+  --bg:#ffffff; --surface:#ffffff; --ink:#111111; --muted:#5c5c5c; --line:#d9d9d9;
+  --accent:#111111; --accent-ink:#ffffff; --danger:#b3261e; --field:#f4f4f4;
+  --s-new-fg:#4a4a4a; --s-new-bg:#e8e8e8;
+  --s-doing-fg:#ffffff; --s-doing-bg:#111111;
   --s-review-fg:#7a4f00; --s-review-bg:#faebc8;
   --s-done-fg:#1b6340; --s-done-bg:#d6eee0;
   --hot-fg:#b4330b; --hot-bg:#fde1d6;
@@ -11,20 +11,20 @@
   --font:'IBM Plex Sans Arabic','Segoe UI',Tahoma,Arial,sans-serif;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#0e161c; --surface:#16212a; --ink:#e7eef2; --muted:#98a8b2; --line:#2a3a45;
-  --accent:#62b2e6; --accent-ink:#06202f; --danger:#ff8a80; --field:#1b2832;
-  --s-new-fg:#b4c2cb; --s-new-bg:#26343e;
-  --s-doing-fg:#8fcdf3; --s-doing-bg:#173a52;
+  --bg:#1f1f1f; --surface:#2a2a2a; --ink:#f2f2f2; --muted:#a3a3a3; --line:#424242;
+  --accent:#f5f5f5; --accent-ink:#111111; --danger:#ff8a80; --field:#333333;
+  --s-new-fg:#cfcfcf; --s-new-bg:#3a3a3a;
+  --s-doing-fg:#111111; --s-doing-bg:#f2f2f2;
   --s-review-fg:#f3c76b; --s-review-bg:#4a3a14;
   --s-done-fg:#84d4a6; --s-done-bg:#183d2a;
   --hot-fg:#ff9b7a; --hot-bg:#4d2216;
   --s-revision-fg:#d6adf7; --s-revision-bg:#3a2455; --late-bg:#d9453b; --late-fg:#ffffff;
   color-scheme:dark}}
 :root[data-theme="dark"]{
-  --bg:#0e161c; --surface:#16212a; --ink:#e7eef2; --muted:#98a8b2; --line:#2a3a45;
-  --accent:#62b2e6; --accent-ink:#06202f; --danger:#ff8a80; --field:#1b2832;
-  --s-new-fg:#b4c2cb; --s-new-bg:#26343e;
-  --s-doing-fg:#8fcdf3; --s-doing-bg:#173a52;
+  --bg:#1f1f1f; --surface:#2a2a2a; --ink:#f2f2f2; --muted:#a3a3a3; --line:#424242;
+  --accent:#f5f5f5; --accent-ink:#111111; --danger:#ff8a80; --field:#333333;
+  --s-new-fg:#cfcfcf; --s-new-bg:#3a3a3a;
+  --s-doing-fg:#111111; --s-doing-bg:#f2f2f2;
   --s-review-fg:#f3c76b; --s-review-bg:#4a3a14;
   --s-done-fg:#84d4a6; --s-done-bg:#183d2a;
   --hot-fg:#ff9b7a; --hot-bg:#4d2216;
@@ -162,7 +162,7 @@ div.rev textarea{color:var(--ink)}
 .dur span{color:var(--muted);font-size:.85rem}
 
 /* الزبائن */
-.cnotes{margin:0;font-size:.92rem;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--s-doing-bg);color:var(--s-doing-fg);border-radius:8px;padding:8px 12px}
+.cnotes{margin:0;font-size:.92rem;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--field);color:var(--ink);border:1.5px solid var(--ink);border-radius:8px;padding:8px 12px}
 .cnotes .lbl{color:inherit;opacity:.85}
 .client-row{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 16px;display:flex;flex-direction:column;gap:8px}
 .client-row p{margin:0}
@@ -211,3 +211,5 @@ div.rev textarea{color:var(--ink)}
 
 .auth-top{display:flex;justify-content:flex-start;margin-bottom:4px}
 .theme-btn{display:inline-flex;align-items:center;justify-content:center;width:44px;padding:0}
+
+.proj a,.linkbtn{text-decoration:underline;text-underline-offset:3px}
