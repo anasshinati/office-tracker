@@ -15,7 +15,7 @@ const FAKE_DOMAIN = '@office.local';
 
 const S = {
   uid: null, manager: false, me: null, projects: [], staff: [], pLoaded: false, sLoaded: false,
-  tab: 'projects', fStaff: 'all', fStatus: 'active', editing: null, confirmDel: null, confirmStaff: null, confirmPay: null, revEdit: {}, clients: [], editingClient: null, confirmClient: null,
+  tab: 'projects', fStaff: 'all', fStatus: 'active', editing: null, confirmDel: null, confirmStaff: null, confirmPay: null, revEdit: {}, clients: [], editingClient: null, confirmClient: null, collapsed: {},
   noteEdit: {}, drafts: {}, pending: false, subs: []
 };
 
@@ -198,7 +198,25 @@ function renderManager() {
   const list = byStatus(base).slice().sort(sortP);
   if (!P.length) $('mList').innerHTML = '<div class="empty"><strong>ما فيه مشاريع بعد</strong>أضف موظفيك من تبويب «الموظفون»، ثم اضغط «+ مشروع جديد» وأسنده لواحد منهم.</div>';
   else if (!list.length) $('mList').innerHTML = '<div class="empty">ما فيه مشاريع في هذه القائمة.</div>';
-  else $('mList').innerHTML = list.map(p => card(p, 'm')).join('');
+  else {
+    // تجميع المشاريع حسب الموظف: كل موظف له قسم خاص
+    const ids = S.staff.map(s => s.id);
+    const extra = [...new Set(list.map(p => p.assignee || '').filter(id => !ids.includes(id)))];
+    const html = ids.concat(extra).map(sid => {
+      const items = list.filter(p => (p.assignee || '') === sid);
+      if (!items.length) return '';
+      const all = P.filter(p => (p.assignee || '') === sid);
+      const name = sid ? staffName(sid) : 'بدون موظف';
+      const nAct = all.filter(isActive).length, nLate = all.filter(isLate).length, due = owed(all);
+      const open = !S.collapsed[sid];
+      return `<section class="group"><button class="gh" data-act="toggle-group" data-id="${esc(sid)}" aria-expanded="${open}">` +
+        `<span class="av" aria-hidden="true">${esc(name.trim().charAt(0))}</span>` +
+        `<span class="gt"><b>${esc(name)}</b><small>${nAct} مشروع نشط${nLate ? ` · <i class="lt">${nLate} متأخر</i>` : ''}${due ? ` · مستحق له ${lyd(due)}` : ''}</small></span>` +
+        `<span class="chev">${open ? '▾' : '◂'}</span></button>` +
+        (open ? `<div class="glist">${items.map(p => card(p, 'm')).join('')}</div>` : '') + '</section>';
+    }).join('');
+    $('mList').innerHTML = html;
+  }
 
   const sl = $('staffList');
   if (!S.staff.length) sl.innerHTML = '<div class="empty"><strong>ما أضفت أي موظف بعد</strong>استعمل النموذج فوق لإنشاء حساب لكل موظف.</div>';
@@ -302,7 +320,7 @@ document.addEventListener('focusout', () => { if (S.pending) { S.pending = false
 function stopSubs() { S.subs.forEach(u => { try { u(); } catch (e) { } }); S.subs = []; }
 function resetState() {
   stopSubs();
-  Object.assign(S, { uid: null, manager: false, me: null, projects: [], staff: [], pLoaded: false, sLoaded: false, tab: 'projects', fStaff: 'all', fStatus: 'active', editing: null, confirmDel: null, confirmStaff: null, confirmPay: null, revEdit: {}, clients: [], editingClient: null, confirmClient: null, noteEdit: {}, drafts: {} });
+  Object.assign(S, { uid: null, manager: false, me: null, projects: [], staff: [], pLoaded: false, sLoaded: false, tab: 'projects', fStaff: 'all', fStatus: 'active', editing: null, confirmDel: null, confirmStaff: null, confirmPay: null, revEdit: {}, clients: [], editingClient: null, confirmClient: null, collapsed: {}, noteEdit: {}, drafts: {} });
   closeForm();
 }
 function startApp() {
@@ -348,6 +366,7 @@ document.addEventListener('click', e => {
   switch (act) {
     case 'logout': signOut(auth).then(() => { resetState(); show('login'); }); break;
     case 'tab': S.tab = el.dataset.tab; render(); break;
+    case 'toggle-group': S.collapsed[id || ''] = !S.collapsed[id || '']; render(); break;
     case 'new': openForm(null); break;
     case 'cancel-form': closeForm(); break;
     case 'edit': if (proj) openForm(proj); break;
