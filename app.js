@@ -7,15 +7,15 @@ import { firebaseConfig } from "./firebase-config.js";
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const STATUS = { new: 'جديد', doing: 'قيد التنفيذ', review: 'بانتظار المراجعة', done: 'مكتمل' };
-const ORDER = ['new', 'doing', 'review', 'done'];
+const STATUS = { new: 'جديد', doing: 'قيد التنفيذ', review: 'بانتظار المراجعة', revision: 'تعديلات مطلوبة', done: 'مكتمل' };
+const ORDER = ['new', 'doing', 'review', 'revision', 'done'];
 const TYPES = ['رندر خارجي', 'رندر داخلي', 'تصميم معماري', 'تصميم داخلي', 'فيديو / أنيميشن', 'تعديلات على مشروع سابق', 'أخرى'];
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 const FAKE_DOMAIN = '@office.local';
 
 const S = {
   uid: null, manager: false, me: null, projects: [], staff: [], pLoaded: false, sLoaded: false,
-  tab: 'projects', fStaff: 'all', fStatus: 'active', editing: null, confirmDel: null, confirmStaff: null, confirmPay: null,
+  tab: 'projects', fStaff: 'all', fStatus: 'active', editing: null, confirmDel: null, confirmStaff: null, confirmPay: null, revEdit: {},
   noteEdit: {}, drafts: {}, pending: false, subs: []
 };
 
@@ -83,13 +83,14 @@ function byStatus(list) {
     const st = STATUS[p.status] ? p.status : 'new';
     if (S.fStatus === 'active') return st !== 'done';
     if (S.fStatus === 'review') return st === 'review';
+    if (S.fStatus === 'revision') return st === 'revision';
     if (S.fStatus === 'done') return st === 'done';
     return true;
   });
 }
 function statusChips(list, el) {
-  const n = { active: list.filter(isActive).length, review: list.filter(p => p.status === 'review').length, done: list.filter(p => p.status === 'done').length, all: list.length };
-  const defs = [['active', 'النشطة'], ['review', 'للمراجعة'], ['done', 'المكتملة'], ['all', 'الكل']];
+  const n = { active: list.filter(isActive).length, review: list.filter(p => p.status === 'review').length, revision: list.filter(p => p.status === 'revision').length, done: list.filter(p => p.status === 'done').length, all: list.length };
+  const defs = [['active', 'النشطة'], ['review', 'للمراجعة'], ['revision', 'تعديلات'], ['done', 'المكتملة'], ['all', 'الكل']];
   el.innerHTML = defs.map(d => `<button class="chip" data-act="fstatus" data-v="${d[0]}" aria-pressed="${S.fStatus === d[0]}">${d[1]}<i>${n[d[0]]}</i></button>`).join('');
 }
 
@@ -113,6 +114,14 @@ function card(p, mode) {
   if (meta.length) h += `<div class="meta">${meta.join('')}</div>`;
   if (due) h += `<div class="cd cd-${due.lvl}"><b>${due.num}</b><span>${due.txt}<small>موعد التسليم: ${due.label}</small></span></div>`;
   if (feeOf(p)) h += `<div class="fee"><span>${mode === 'm' ? 'الأتعاب' : 'أتعابك'}</span><b>${lyd(feeOf(p))}</b><i class="pd ${p.paid ? 'yes' : 'no'}">${p.paid ? 'مسددة' : 'غير مسددة'}</i></div>`;
+  if (st === 'revision') {
+    if (mode === 'm' && S.revEdit[p.id]) {
+      const rv = S.drafts['r' + p.id] != null ? S.drafts['r' + p.id] : (p.revisionNote || '');
+      h += `<div class="rev"><label class="lbl" for="r-${esc(p.id)}">ما المطلوب تعديله؟ (يظهر للموظف)</label><textarea id="r-${esc(p.id)}" data-act="rdraft" data-id="${esc(p.id)}" maxlength="1500" placeholder="مثال: غيّر الإضاءة في الصالة، وزِد زاوية الواجهة الجانبية…">${esc(rv)}</textarea>` +
+        `<div class="acts" style="border:0;padding:0;margin:0"><button class="btn small primary" data-act="rev-save" data-id="${esc(p.id)}">حفظ التعديلات المطلوبة</button><button class="btn small" data-act="rev-cancel" data-id="${esc(p.id)}">لاحقاً</button></div></div>`;
+    } else if (p.revisionNote) h += `<p class="rev"><span class="lbl">التعديلات المطلوبة</span>${esc(p.revisionNote)}</p>`;
+    else if (mode === 'm') h += `<p class="rev"><span class="lbl">التعديلات المطلوبة</span>لم تكتب التفاصيل بعد.</p>`;
+  }
   if (p.notes) h += `<p class="notes"><span class="lbl">المطلوب</span>${esc(p.notes)}</p>`;
   if (p.progress && !(mode === 'e' && S.noteEdit[p.id])) h += `<p class="notes"><span class="lbl">${mode === 'm' ? 'تحديث الموظف' : 'ملاحظتك'}</span>${esc(p.progress)}</p>`;
   if (link) h += `<a href="${esc(link)}" target="_blank" rel="noopener">فتح ملفات المشروع</a>`;
@@ -122,6 +131,7 @@ function card(p, mode) {
     h += `<label><span class="sr">الحالة</span><select data-act="status" data-id="${esc(p.id)}">` +
       ORDER.map(k => `<option value="${k}"${k === st ? ' selected' : ''}>${STATUS[k]}</option>`).join('') + '</select></label>';
     h += `<button class="btn small" data-act="edit" data-id="${esc(p.id)}">تعديل</button>`;
+    if (st === 'revision' && !S.revEdit[p.id]) h += `<button class="btn small" data-act="rev-edit" data-id="${esc(p.id)}">${p.revisionNote ? 'تغيير نص التعديلات' : 'اكتب التعديلات'}</button>`;
     if (feeOf(p)) {
       if (p.paid) h += `<button class="btn small" data-act="unpay" data-id="${esc(p.id)}">إلغاء التسديد</button>`;
       else if (S.confirmPay === p.id) h += `<button class="btn small primary" data-act="pay-yes" data-id="${esc(p.id)}">تأكيد: سُددت ${lyd(feeOf(p))}</button><button class="btn small" data-act="pay-no">إلغاء</button>`;
@@ -137,7 +147,7 @@ function card(p, mode) {
   } else {
     h += '<div class="acts">';
     if (st === 'new') h += `<button class="btn small primary" data-act="next" data-id="${esc(p.id)}" data-to="doing">بدأت العمل</button>`;
-    if (st === 'doing') h += `<button class="btn small primary" data-act="next" data-id="${esc(p.id)}" data-to="review">أرسلت للمراجعة</button>`;
+    if (st === 'doing' || st === 'revision') h += `<button class="btn small primary" data-act="next" data-id="${esc(p.id)}" data-to="review">${st === 'revision' ? 'نفّذت التعديلات وأرسلتها' : 'أرسلت للمراجعة'}</button>`;
     if (st === 'review') h += '<span class="muted">بانتظار مراجعة المهندس</span>';
     if (st !== 'done') h += `<button class="btn small" data-act="note-edit" data-id="${esc(p.id)}">${p.progress ? 'تعديل الملاحظة' : 'إضافة ملاحظة'}</button>`;
     h += '</div>';
@@ -231,7 +241,7 @@ function renderEmployee() {
 // ---------- render ----------
 function render() {
   const a = document.activeElement;
-  if (a && a.tagName === 'TEXTAREA' && a.closest && a.closest('#eList')) { S.pending = true; return; }
+  if (a && a.tagName === 'TEXTAREA' && a.closest && a.closest('#eList, #mList')) { S.pending = true; return; }
   if ($('app').hidden) return;
   const ready = S.pLoaded && S.sLoaded;
   $('loading').hidden = ready;
@@ -248,7 +258,7 @@ document.addEventListener('focusout', () => { if (S.pending) { S.pending = false
 function stopSubs() { S.subs.forEach(u => { try { u(); } catch (e) { } }); S.subs = []; }
 function resetState() {
   stopSubs();
-  Object.assign(S, { uid: null, manager: false, me: null, projects: [], staff: [], pLoaded: false, sLoaded: false, tab: 'projects', fStaff: 'all', fStatus: 'active', editing: null, confirmDel: null, confirmStaff: null, confirmPay: null, noteEdit: {}, drafts: {} });
+  Object.assign(S, { uid: null, manager: false, me: null, projects: [], staff: [], pLoaded: false, sLoaded: false, tab: 'projects', fStaff: 'all', fStatus: 'active', editing: null, confirmDel: null, confirmStaff: null, confirmPay: null, revEdit: {}, noteEdit: {}, drafts: {} });
   closeForm();
 }
 function startApp() {
@@ -299,6 +309,14 @@ document.addEventListener('click', e => {
     case 'del': S.confirmDel = id; render(); break;
     case 'del-no': S.confirmDel = null; render(); break;
     case 'del-yes': S.confirmDel = null; run(() => deleteDoc(doc(db, 'projects', id)), 'تم حذف المشروع'); break;
+    case 'rev-edit': S.revEdit[id] = true; S.drafts['r' + id] = (proj && proj.revisionNote) || ''; render(); setTimeout(() => { const t = $('r-' + id); if (t) t.focus(); }, 0); break;
+    case 'rev-cancel': delete S.revEdit[id]; delete S.drafts['r' + id]; render(); break;
+    case 'rev-save': {
+      const txt = (S.drafts['r' + id] || '').trim();
+      delete S.revEdit[id]; delete S.drafts['r' + id];
+      run(() => updateDoc(doc(db, 'projects', id), { revisionNote: txt, updatedAt: Date.now() }), 'تم حفظ التعديلات المطلوبة');
+      render(); break;
+    }
     case 'pay': S.confirmPay = id; render(); break;
     case 'pay-no': S.confirmPay = null; render(); break;
     case 'pay-yes': S.confirmPay = null; run(() => updateDoc(doc(db, 'projects', id), { paid: true, paidAt: Date.now(), updatedAt: Date.now() }), 'تم تسجيل التسديد'); break;
@@ -326,10 +344,14 @@ document.addEventListener('change', e => {
   const el = e.target;
   if (el.dataset && el.dataset.act === 'status') {
     const id = el.dataset.id, val = el.value;
-    run(() => updateDoc(doc(db, 'projects', id), { status: val, updatedAt: Date.now() }), 'تم تحديث الحالة');
+    if (val === 'revision') {
+      const pr = S.projects.find(p => p.id === id);
+      S.revEdit[id] = true; S.drafts['r' + id] = (pr && pr.revisionNote) || '';
+    }
+    run(() => updateDoc(doc(db, 'projects', id), { status: val, updatedAt: Date.now() }), val === 'revision' ? 'اكتب التعديلات المطلوبة للموظف' : 'تم تحديث الحالة');
   }
 });
-document.addEventListener('input', e => { const el = e.target; if (el.dataset && el.dataset.act === 'draft') S.drafts[el.dataset.id] = el.value; });
+document.addEventListener('input', e => { const el = e.target; if (el.dataset && el.dataset.act === 'draft') S.drafts[el.dataset.id] = el.value; if (el.dataset && el.dataset.act === 'rdraft') S.drafts['r' + el.dataset.id] = el.value; });
 
 $('forgot').addEventListener('click', async () => {
   const err = $('loginErr'); err.textContent = '';

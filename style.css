@@ -6,7 +6,8 @@
   --s-doing-fg:#17557d; --s-doing-bg:#d9eaf6;
   --s-review-fg:#7a4f00; --s-review-bg:#faebc8;
   --s-done-fg:#1b6340; --s-done-bg:#d6eee0;
-  --hot-fg:#b4330b; --hot-bg:#fde1d6; --late-bg:#b3261e; --late-fg:#ffffff;
+  --hot-fg:#b4330b; --hot-bg:#fde1d6;
+  --s-revision-fg:#6b2fa0; --s-revision-bg:#ecdcf8; --late-bg:#b3261e; --late-fg:#ffffff;
   --font:'IBM Plex Sans Arabic','Segoe UI',Tahoma,Arial,sans-serif;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
@@ -16,7 +17,8 @@
   --s-doing-fg:#8fcdf3; --s-doing-bg:#173a52;
   --s-review-fg:#f3c76b; --s-review-bg:#4a3a14;
   --s-done-fg:#84d4a6; --s-done-bg:#183d2a;
-  --hot-fg:#ff9b7a; --hot-bg:#4d2216; --late-bg:#d9453b; --late-fg:#ffffff;
+  --hot-fg:#ff9b7a; --hot-bg:#4d2216;
+  --s-revision-fg:#d6adf7; --s-revision-bg:#3a2455; --late-bg:#d9453b; --late-fg:#ffffff;
   color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#0e161c; --surface:#16212a; --ink:#e7eef2; --muted:#98a8b2; --line:#2a3a45;
@@ -25,7 +27,8 @@
   --s-doing-fg:#8fcdf3; --s-doing-bg:#173a52;
   --s-review-fg:#f3c76b; --s-review-bg:#4a3a14;
   --s-done-fg:#84d4a6; --s-done-bg:#183d2a;
-  --hot-fg:#ff9b7a; --hot-bg:#4d2216; --late-bg:#d9453b; --late-fg:#ffffff;
+  --hot-fg:#ff9b7a; --hot-bg:#4d2216;
+  --s-revision-fg:#d6adf7; --s-revision-bg:#3a2455; --late-bg:#d9453b; --late-fg:#ffffff;
   color-scheme:dark}
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:16px;line-height:1.6}
@@ -148,3 +151,9 @@ button{font-family:inherit}
 .emoney .hero small{opacity:.9;font-size:.82rem;line-height:1.5}
 .emoney .sub{flex:none;flex-direction:row;justify-content:space-between;align-items:center;padding:8px 14px}
 .emoney .sub b{font-size:1.05rem}
+
+.s-revision{background:var(--s-revision-bg);color:var(--s-revision-fg)}
+.rev{margin:0;font-size:.92rem;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--s-revision-bg);color:var(--s-revision-fg);border-radius:8px;padding:8px 12px}
+.rev .lbl{color:inherit;opacity:.85}
+div.rev{display:flex;flex-direction:column;gap:8px;white-space:normal}
+div.rev textarea{color:var(--ink)}
