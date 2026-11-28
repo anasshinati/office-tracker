@@ -157,3 +157,6 @@ button{font-family:inherit}
 .rev .lbl{color:inherit;opacity:.85}
 div.rev{display:flex;flex-direction:column;gap:8px;white-space:normal}
 div.rev textarea{color:var(--ink)}
+
+.dur{font-size:.92rem}
+.dur span{color:var(--muted);font-size:.85rem}

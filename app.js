@@ -58,7 +58,15 @@ function dueInfo(p) {
   const t = new Date(); t.setHours(0, 0, 0, 0);
   const diff = Math.round((d - t) / 864e5);
   const label = d.getDate() + ' ' + MONTHS[d.getMonth()];
-  if (p.status === 'done') return { label, diff, lvl: 'done', num: '✓', txt: 'تم التسليم' };
+  if (p.status === 'done') {
+    if (!p.doneAt) return { label, diff, lvl: 'done', num: '✓', txt: 'تم التسليم' };
+    const dn = new Date(p.doneAt); dn.setHours(0, 0, 0, 0);
+    const delta = Math.round((d - dn) / 864e5);
+    const small = `موعد التسليم: ${label} · سُلّم: ${dn.getDate()} ${MONTHS[dn.getMonth()]}`;
+    if (delta > 0) return { label, diff, lvl: 'ok', num: '✓', txt: 'سُلّم قبل الموعد بـ ' + dayWord(delta), small };
+    if (delta === 0) return { label, diff, lvl: 'ok', num: '✓', txt: 'سُلّم في الموعد', small };
+    return { label, diff, lvl: 'late', num: String(-delta), txt: (-delta === 1 ? 'يوم' : 'أيام') + ' تأخير عند التسليم', small };
+  }
   const n = Math.abs(diff);
   if (diff < 0) return { label, diff, lvl: 'late', num: String(n), txt: n === 1 ? 'يوم تأخير' : 'أيام تأخير' };
   if (diff === 0) return { label, diff, lvl: 'late', num: 'اليوم', txt: 'آخر موعد للتسليم' };
@@ -112,7 +120,12 @@ function card(p, mode) {
   if (p.type) meta.push(`<span>${esc(p.type)}</span>`);
   if (p.priority === 'urgent') meta.push('<span class="urgent">مستعجل</span>');
   if (meta.length) h += `<div class="meta">${meta.join('')}</div>`;
-  if (due) h += `<div class="cd cd-${due.lvl}"><b>${due.num}</b><span>${due.txt}<small>موعد التسليم: ${due.label}</small></span></div>`;
+  if (due) h += `<div class="cd cd-${due.lvl}"><b>${due.num}</b><span>${due.txt}<small>${due.small || 'موعد التسليم: ' + due.label}</small></span></div>`;
+  if (st === 'done' && p.doneAt && p.createdAt) {
+    const c = new Date(p.createdAt), e = new Date(p.doneAt); c.setHours(0, 0, 0, 0); e.setHours(0, 0, 0, 0);
+    const days = Math.max(0, Math.round((e - c) / 864e5));
+    h += `<div class="dur">مدة الإنجاز: <b>${days === 0 ? 'في نفس اليوم' : dayWord(days)}</b> <span>(من ${c.getDate()} ${MONTHS[c.getMonth()]} إلى ${e.getDate()} ${MONTHS[e.getMonth()]})</span></div>`;
+  }
   if (feeOf(p)) h += `<div class="fee"><span>${mode === 'm' ? 'الأتعاب' : 'أتعابك'}</span><b>${lyd(feeOf(p))}</b><i class="pd ${p.paid ? 'yes' : 'no'}">${p.paid ? 'مسددة' : 'غير مسددة'}</i></div>`;
   if (st === 'revision') {
     if (mode === 'm' && S.revEdit[p.id]) {
@@ -144,7 +157,7 @@ function card(p, mode) {
     const v = S.drafts[p.id] != null ? S.drafts[p.id] : (p.progress || '');
     h += `<div class="note-edit"><label class="sr" for="n-${esc(p.id)}">ملاحظة التقدم</label><textarea id="n-${esc(p.id)}" data-act="draft" data-id="${esc(p.id)}" maxlength="1000" placeholder="وين وصلت؟ أي مشكلة أو نقص في المعلومات؟">${esc(v)}</textarea>` +
       `<div class="acts" style="border:0;padding:0;margin:0"><button class="btn small primary" data-act="note-save" data-id="${esc(p.id)}">حفظ الملاحظة</button><button class="btn small" data-act="note-cancel" data-id="${esc(p.id)}">إلغاء</button></div></div>`;
-  } else {
+  } else if (st !== 'done') {
     h += '<div class="acts">';
     if (st === 'new') h += `<button class="btn small primary" data-act="next" data-id="${esc(p.id)}" data-to="doing">بدأت العمل</button>`;
     if (st === 'doing' || st === 'revision') h += `<button class="btn small primary" data-act="next" data-id="${esc(p.id)}" data-to="review">${st === 'revision' ? 'نفّذت التعديلات وأرسلتها' : 'أرسلت للمراجعة'}</button>`;
@@ -348,7 +361,9 @@ document.addEventListener('change', e => {
       const pr = S.projects.find(p => p.id === id);
       S.revEdit[id] = true; S.drafts['r' + id] = (pr && pr.revisionNote) || '';
     }
-    run(() => updateDoc(doc(db, 'projects', id), { status: val, updatedAt: Date.now() }), val === 'revision' ? 'اكتب التعديلات المطلوبة للموظف' : 'تم تحديث الحالة');
+    const upd = { status: val, updatedAt: Date.now() };
+    if (val === 'done') upd.doneAt = Date.now(); else upd.doneAt = 0;
+    run(() => updateDoc(doc(db, 'projects', id), upd), val === 'revision' ? 'اكتب التعديلات المطلوبة للموظف' : 'تم تحديث الحالة');
   }
 });
 document.addEventListener('input', e => { const el = e.target; if (el.dataset && el.dataset.act === 'draft') S.drafts[el.dataset.id] = el.value; if (el.dataset && el.dataset.act === 'rdraft') S.drafts['r' + el.dataset.id] = el.value; });
