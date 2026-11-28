@@ -15,7 +15,7 @@ const FAKE_DOMAIN = '@office.local';
 
 const S = {
   uid: null, manager: false, me: null, projects: [], staff: [], pLoaded: false, sLoaded: false,
-  tab: 'projects', fStaff: 'all', fStatus: 'active', editing: null, confirmDel: null, confirmStaff: null,
+  tab: 'projects', fStaff: 'all', fStatus: 'active', editing: null, confirmDel: null, confirmStaff: null, confirmPay: null,
   noteEdit: {}, drafts: {}, pending: false, subs: []
 };
 
@@ -65,6 +65,11 @@ function dueInfo(p) {
   const lvl = diff <= 3 ? 'hot' : (diff <= 7 ? 'warn' : 'ok');
   return { label, diff, lvl, num: String(diff), txt: diff === 1 ? 'يوم متبقي' : 'أيام متبقية' };
 }
+const fmt = n => (Math.round(n * 1000) / 1000).toLocaleString('en-US', { maximumFractionDigits: 3 });
+const lyd = n => fmt(n) + ' د.ل';
+const feeOf = p => Number(p.fee) > 0 ? Number(p.fee) : 0;
+const owed = list => list.filter(p => p.status === 'done' && !p.paid).reduce((s, p) => s + feeOf(p), 0);
+const received = list => list.filter(p => p.paid).reduce((s, p) => s + feeOf(p), 0);
 const isActive = p => p.status !== 'done';
 const isLate = p => { const d = dueInfo(p); return isActive(p) && d && d.diff < 0; };
 function sortP(a, b) {
@@ -107,6 +112,7 @@ function card(p, mode) {
   if (p.priority === 'urgent') meta.push('<span class="urgent">مستعجل</span>');
   if (meta.length) h += `<div class="meta">${meta.join('')}</div>`;
   if (due) h += `<div class="cd cd-${due.lvl}"><b>${due.num}</b><span>${due.txt}<small>موعد التسليم: ${due.label}</small></span></div>`;
+  if (feeOf(p)) h += `<div class="fee"><span>${mode === 'm' ? 'الأتعاب' : 'أتعابك'}</span><b>${lyd(feeOf(p))}</b><i class="pd ${p.paid ? 'yes' : 'no'}">${p.paid ? 'مسددة' : 'غير مسددة'}</i></div>`;
   if (p.notes) h += `<p class="notes"><span class="lbl">المطلوب</span>${esc(p.notes)}</p>`;
   if (p.progress && !(mode === 'e' && S.noteEdit[p.id])) h += `<p class="notes"><span class="lbl">${mode === 'm' ? 'تحديث الموظف' : 'ملاحظتك'}</span>${esc(p.progress)}</p>`;
   if (link) h += `<a href="${esc(link)}" target="_blank" rel="noopener">فتح ملفات المشروع</a>`;
@@ -116,6 +122,11 @@ function card(p, mode) {
     h += `<label><span class="sr">الحالة</span><select data-act="status" data-id="${esc(p.id)}">` +
       ORDER.map(k => `<option value="${k}"${k === st ? ' selected' : ''}>${STATUS[k]}</option>`).join('') + '</select></label>';
     h += `<button class="btn small" data-act="edit" data-id="${esc(p.id)}">تعديل</button>`;
+    if (feeOf(p)) {
+      if (p.paid) h += `<button class="btn small" data-act="unpay" data-id="${esc(p.id)}">إلغاء التسديد</button>`;
+      else if (S.confirmPay === p.id) h += `<button class="btn small primary" data-act="pay-yes" data-id="${esc(p.id)}">تأكيد: سُددت ${lyd(feeOf(p))}</button><button class="btn small" data-act="pay-no">إلغاء</button>`;
+      else h += `<button class="btn small primary" data-act="pay" data-id="${esc(p.id)}">تم تسديد القيمة</button>`;
+    }
     if (S.confirmDel === p.id) h += `<button class="btn small danger solid" data-act="del-yes" data-id="${esc(p.id)}">تأكيد الحذف</button><button class="btn small" data-act="del-no">إلغاء</button>`;
     else h += `<button class="btn small danger" data-act="del" data-id="${esc(p.id)}">حذف</button>`;
     h += '</div>';
@@ -145,6 +156,9 @@ function renderManager() {
   $('stats').innerHTML = `<div class="stat"><b>${act}</b><span>مشاريع نشطة</span></div>` +
     `<div class="stat"><b>${rev}</b><span>بانتظار مراجعتك</span></div>` +
     `<div class="stat${late ? ' alert' : ''}"><b>${late}</b><span>متأخرة</span></div>`;
+  const owedAll = owed(P);
+  $('mMoney').hidden = !owedAll;
+  $('mMoney').innerHTML = owedAll ? `<span>أتعاب مستحقة للموظفين (مشاريع مكتملة غير مسددة)</span><b>${lyd(owedAll)}</b>` : '';
   let chips = `<button class="chip" data-act="fstaff" data-v="all" aria-pressed="${S.fStaff === 'all'}">كل الموظفين</button>`;
   S.staff.forEach(s => {
     const n = P.filter(p => p.assignee === s.id && isActive(p)).length;
@@ -162,10 +176,11 @@ function renderManager() {
   if (!S.staff.length) sl.innerHTML = '<div class="empty"><strong>ما أضفت أي موظف بعد</strong>استعمل النموذج فوق لإنشاء حساب لكل موظف.</div>';
   else sl.innerHTML = S.staff.map(s => {
     const n = P.filter(p => p.assignee === s.id && isActive(p)).length;
+    const owedAmt = owed(P.filter(p => p.assignee === s.id));
     const del = S.confirmStaff === s.id
       ? `<span><button class="btn small danger solid" data-act="staff-yes" data-id="${esc(s.id)}">تأكيد</button> <button class="btn small" data-act="staff-no">إلغاء</button></span>`
       : `${(s.login || '').includes('@') ? `<button class="btn small" data-act="staff-reset" data-id="${esc(s.id)}">رابط تغيير كلمة السر</button> ` : ''}<button class="btn small danger" data-act="staff-del" data-id="${esc(s.id)}">إزالة</button>`;
-    return `<div class="staff-row"><div><b>${esc(s.name)}</b><span class="muted" dir="ltr">${esc(s.login || '')}</span> <span class="muted">· ${n} مشروع نشط</span></div>${del}</div>`;
+    return `<div class="staff-row"><div><b>${esc(s.name)}</b><span class="muted" dir="ltr">${esc(s.login || '')}</span> <span class="muted">· ${n} مشروع نشط</span>${owedAmt ? `<span class="owed">مستحق له: ${lyd(owedAmt)}</span>` : ''}</div>${del}</div>`;
   }).join('');
   fillAssignee();
 }
@@ -185,6 +200,7 @@ function openForm(p) {
   $('fDue').value = p ? p.due || '' : '';
   $('fPrio').value = p && p.priority === 'urgent' ? 'urgent' : 'normal';
   $('fLink').value = p ? p.link || '' : '';
+  $('fFee').value = p && p.fee ? p.fee : '';
   $('fNotes').value = p ? p.notes || '' : '';
   $('projForm').hidden = false;
   $('projForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -199,6 +215,9 @@ function renderEmployee() {
   $('eStats').innerHTML = `<div class="stat"><b>${act}</b><span>مشاريعي النشطة</span></div>` +
     `<div class="stat"><b>${rev}</b><span>عند المراجعة</span></div>` +
     `<div class="stat${late ? ' alert' : ''}"><b>${late}</b><span>متأخرة</span></div>`;
+  const o = owed(mine), r = received(mine);
+  $('eMoney').hidden = !(o || r);
+  $('eMoney').innerHTML = `<div><span>مستحق لك (مشاريع مكتملة)</span><b>${lyd(o)}</b></div><div><span>تم تسديده لك</span><b>${lyd(r)}</b></div>`;
   statusChips(mine, $('eChips'));
   const list = byStatus(mine).slice().sort(sortP);
   if (!mine.length) $('eList').innerHTML = '<div class="empty"><strong>ما فيه مشاريع مسندة لك حالياً</strong>أول ما يسند لك المهندس مشروع يظهر هنا.</div>';
@@ -226,7 +245,7 @@ document.addEventListener('focusout', () => { if (S.pending) { S.pending = false
 function stopSubs() { S.subs.forEach(u => { try { u(); } catch (e) { } }); S.subs = []; }
 function resetState() {
   stopSubs();
-  Object.assign(S, { uid: null, manager: false, me: null, projects: [], staff: [], pLoaded: false, sLoaded: false, tab: 'projects', fStaff: 'all', fStatus: 'active', editing: null, confirmDel: null, confirmStaff: null, noteEdit: {}, drafts: {} });
+  Object.assign(S, { uid: null, manager: false, me: null, projects: [], staff: [], pLoaded: false, sLoaded: false, tab: 'projects', fStaff: 'all', fStatus: 'active', editing: null, confirmDel: null, confirmStaff: null, confirmPay: null, noteEdit: {}, drafts: {} });
   closeForm();
 }
 function startApp() {
@@ -277,6 +296,10 @@ document.addEventListener('click', e => {
     case 'del': S.confirmDel = id; render(); break;
     case 'del-no': S.confirmDel = null; render(); break;
     case 'del-yes': S.confirmDel = null; run(() => deleteDoc(doc(db, 'projects', id)), 'تم حذف المشروع'); break;
+    case 'pay': S.confirmPay = id; render(); break;
+    case 'pay-no': S.confirmPay = null; render(); break;
+    case 'pay-yes': S.confirmPay = null; run(() => updateDoc(doc(db, 'projects', id), { paid: true, paidAt: Date.now(), updatedAt: Date.now() }), 'تم تسجيل التسديد'); break;
+    case 'unpay': run(() => updateDoc(doc(db, 'projects', id), { paid: false, paidAt: 0, updatedAt: Date.now() }), 'تم إلغاء التسديد'); break;
     case 'staff-del': S.confirmStaff = id; render(); break;
     case 'staff-no': S.confirmStaff = null; render(); break;
     case 'staff-reset': {
@@ -360,11 +383,11 @@ $('projForm').addEventListener('submit', e => {
   if (link && !/^https:\/\//.test(link)) { toast('الرابط لازم يبدأ بـ https://', true); return; }
   const data = {
     name, client: $('fClient').value.trim(), type: $('fType').value, assignee: $('fAssignee').value,
-    due: $('fDue').value, priority: $('fPrio').value, link, notes: $('fNotes').value.trim(), updatedAt: Date.now()
+    due: $('fDue').value, priority: $('fPrio').value, link, fee: Math.max(0, parseFloat($('fFee').value) || 0), notes: $('fNotes').value.trim(), updatedAt: Date.now()
   };
   const editing = S.editing, btn = $('btnSave'); btn.disabled = true;
   const job = editing === 'new'
-    ? () => addDoc(collection(db, 'projects'), { ...data, status: 'new', createdAt: Date.now() })
+    ? () => addDoc(collection(db, 'projects'), { ...data, status: 'new', paid: false, createdAt: Date.now() })
     : () => updateDoc(doc(db, 'projects', editing), data);
   run(job, editing === 'new' ? 'تمت إضافة المشروع' : 'تم حفظ التعديل').then(ok => { btn.disabled = false; if (ok) closeForm(); });
 });

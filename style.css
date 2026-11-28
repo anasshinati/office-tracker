@@ -127,3 +127,16 @@ button{font-family:inherit}
 .cd-hot{background:var(--hot-bg);color:var(--hot-fg)}
 .cd-late{background:var(--late-bg);color:var(--late-fg)}
 .cd-done{background:var(--s-new-bg);color:var(--s-new-fg)}
+
+/* الأتعاب */
+.fee{display:flex;align-items:center;gap:8px;font-size:.95rem}
+.fee span{color:var(--muted)}
+.fee b{font-variant-numeric:tabular-nums}
+.pd{font-style:normal;font-size:.78rem;font-weight:600;padding:2px 10px;border-radius:99px;margin-inline-start:auto}
+.pd.yes{background:var(--s-done-bg);color:var(--s-done-fg)}
+.pd.no{background:var(--s-new-bg);color:var(--s-new-fg)}
+.money{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.money div,.money:not(:has(div)){flex:1 1 150px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column}
+.money span{font-size:.82rem;color:var(--muted)}
+.money b{font-size:1.25rem;font-variant-numeric:tabular-nums}
+.owed{color:var(--s-review-fg);font-weight:600;margin-inline-start:6px}

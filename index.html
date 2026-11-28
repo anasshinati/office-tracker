@@ -85,6 +85,7 @@
 
       <div id="paneProjects">
         <div class="stats" id="stats"></div>
+        <div class="money" id="mMoney" hidden></div>
         <div class="toolbar"><button class="btn primary" data-act="new" id="btnNew">+ مشروع جديد</button></div>
 
         <form id="projForm" class="panel" hidden>
@@ -97,6 +98,7 @@
             <div class="fld"><label for="fDue">موعد التسليم</label><input id="fDue" type="date"></div>
             <div class="fld"><label for="fPrio">الأولوية</label>
               <select id="fPrio"><option value="normal">عادية</option><option value="urgent">مستعجلة</option></select></div>
+            <div class="fld"><label for="fFee">أتعاب الموظف (دينار ليبي)</label><input id="fFee" type="number" inputmode="decimal" min="0" step="any" placeholder="مثال: 350"></div>
             <div class="fld"><label for="fLink">رابط الملفات (اختياري)</label><input id="fLink" type="url" inputmode="url" dir="ltr" placeholder="https://drive.google.com/..."></div>
             <div class="fld full"><label for="fNotes">تفاصيل المطلوب</label><textarea id="fNotes" maxlength="2000" placeholder="عدد الصور، الزوايا، الدقة، ملاحظات العميل…"></textarea></div>
           </div>
@@ -134,6 +136,7 @@
     <section id="employee" hidden>
       <div id="empMain">
         <div class="stats" id="eStats"></div>
+        <div class="money" id="eMoney" hidden></div>
         <div class="chips" id="eChips"></div>
         <div class="list" id="eList"></div>
       </div>
