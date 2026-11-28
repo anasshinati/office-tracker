@@ -56,14 +56,14 @@ function dayWord(n) { return n === 2 ? 'يومين' : (n >= 3 && n <= 10 ? n + '
 function dueInfo(p) {
   const d = parseD(p.due); if (!d) return null;
   const t = new Date(); t.setHours(0, 0, 0, 0);
-  const diff = Math.round((d - t) / 864e5); let rel = '', cls = '';
-  if (p.status !== 'done') {
-    if (diff < 0) { rel = 'متأخر ' + dayWord(-diff); cls = 'late'; }
-    else if (diff === 0) { rel = 'اليوم'; cls = 'soon'; }
-    else if (diff === 1) { rel = 'غداً'; cls = 'soon'; }
-    else { rel = 'باقي ' + dayWord(diff); if (diff <= 3) cls = 'soon'; }
-  }
-  return { label: d.getDate() + ' ' + MONTHS[d.getMonth()], rel, cls, diff };
+  const diff = Math.round((d - t) / 864e5);
+  const label = d.getDate() + ' ' + MONTHS[d.getMonth()];
+  if (p.status === 'done') return { label, diff, lvl: 'done', num: '✓', txt: 'تم التسليم' };
+  const n = Math.abs(diff);
+  if (diff < 0) return { label, diff, lvl: 'late', num: String(n), txt: n === 1 ? 'يوم تأخير' : 'أيام تأخير' };
+  if (diff === 0) return { label, diff, lvl: 'late', num: 'اليوم', txt: 'آخر موعد للتسليم' };
+  const lvl = diff <= 3 ? 'hot' : (diff <= 7 ? 'warn' : 'ok');
+  return { label, diff, lvl, num: String(diff), txt: diff === 1 ? 'يوم متبقي' : 'أيام متبقية' };
 }
 const isActive = p => p.status !== 'done';
 const isLate = p => { const d = dueInfo(p); return isActive(p) && d && d.diff < 0; };
@@ -106,7 +106,7 @@ function card(p, mode) {
   if (p.type) meta.push(`<span>${esc(p.type)}</span>`);
   if (p.priority === 'urgent') meta.push('<span class="urgent">مستعجل</span>');
   if (meta.length) h += `<div class="meta">${meta.join('')}</div>`;
-  if (due) h += `<div class="due ${due.cls}">التسليم: ${due.label}${due.rel ? ` <b>· ${due.rel}</b>` : ''}</div>`;
+  if (due) h += `<div class="cd cd-${due.lvl}"><b>${due.num}</b><span>${due.txt}<small>موعد التسليم: ${due.label}</small></span></div>`;
   if (p.notes) h += `<p class="notes"><span class="lbl">المطلوب</span>${esc(p.notes)}</p>`;
   if (p.progress && !(mode === 'e' && S.noteEdit[p.id])) h += `<p class="notes"><span class="lbl">${mode === 'm' ? 'تحديث الموظف' : 'ملاحظتك'}</span>${esc(p.progress)}</p>`;
   if (link) h += `<a href="${esc(link)}" target="_blank" rel="noopener">فتح ملفات المشروع</a>`;
@@ -390,6 +390,12 @@ $('staffForm').addEventListener('submit', async e => {
   } catch (ex) { console.error(ex); err.textContent = errText(ex); }
   btn.disabled = false;
 });
+
+// ---------- refresh countdown when the day changes ----------
+let lastDay = new Date().toDateString();
+function refreshDay() { const d = new Date().toDateString(); if (d !== lastDay) { lastDay = d; render(); } }
+setInterval(refreshDay, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshDay(); });
 
 // ---------- init ----------
 $('fType').innerHTML = TYPES.map(t => `<option>${esc(t)}</option>`).join('');
