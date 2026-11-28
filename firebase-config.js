@@ -1,10 +1,9 @@
-// الصق هنا إعدادات مشروع Firebase (من Project settings > Your apps > Config).
-// هذه القيم ليست أسراراً، الحماية الحقيقية في ملف firestore.rules.
+// إعدادات مشروع Firebase. هذه القيم ليست أسراراً، الحماية الحقيقية في قواعد Firestore.
 export const firebaseConfig = {
-  apiKey: "PASTE_HERE",
-  authDomain: "PASTE_HERE",
-  projectId: "PASTE_HERE",
-  storageBucket: "PASTE_HERE",
-  messagingSenderId: "PASTE_HERE",
-  appId: "PASTE_HERE"
+  apiKey: "AIzaSyBzsDdKMuXtOCPHKb8Fybs5HfDFAdiTDrM",
+  authDomain: "office-tracker-964d1.firebaseapp.com",
+  projectId: "office-tracker-964d1",
+  storageBucket: "office-tracker-964d1.firebasestorage.app",
+  messagingSenderId: "274725856916",
+  appId: "1:274725856916:web:32e198b6f897726c0b3681"
 };
