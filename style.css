@@ -181,4 +181,16 @@ div.rev textarea{color:var(--ink)}
 .gt .lt{font-style:normal;color:var(--danger);font-weight:600}
 .chev{color:var(--muted);font-size:1.1rem}
 .glist{display:flex;flex-direction:column;gap:10px;padding-inline-start:12px;border-inline-start:2px solid var(--line)}
-.who{background:var(--accent);color:var(--accent-ink)!important;padding:2px 12px;border-radius:99px;font-size:.95rem;font-weight:700!important}
+.meta .who{background:var(--accent);color:var(--accent-ink);padding:2px 12px;border-radius:99px;font-size:.95rem;font-weight:700}
+
+/* ألوان الموظفين */
+.staff-item{border-bottom:1px solid var(--line)}
+.staff-item:last-child{border-bottom:0}
+.staff-item .staff-row{border-bottom:0;justify-content:flex-start;gap:12px}
+.staff-item .staff-row .grow{flex:1;min-width:0}
+.staff-item .staff-row .btn{flex:none}
+.av-btn{border:0;cursor:pointer;padding:0;font-family:inherit}
+.av-btn:hover{box-shadow:0 0 0 3px var(--line)}
+.swatches{display:flex;flex-wrap:wrap;gap:10px;padding:0 0 14px}
+.sw{width:40px;height:40px;border-radius:50%;border:3px solid var(--surface);cursor:pointer;padding:0;box-shadow:0 0 0 1px var(--line)}
+.sw.on{box-shadow:0 0 0 3px var(--ink)}

@@ -12,10 +12,12 @@ const ORDER = ['new', 'doing', 'review', 'revision', 'done'];
 const TYPES = ['رندر خارجي', 'رندر داخلي', 'تصميم معماري', 'تصميم داخلي', 'فيديو / أنيميشن', 'تعديلات على مشروع سابق', 'أخرى'];
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 const FAKE_DOMAIN = '@office.local';
+const PALETTE = ['#1d5f8a', '#1f7a4d', '#c2570c', '#7a3fb5', '#b3261e', '#0f766e', '#be2e78', '#7a5230', '#475569', '#a16207'];
+const PALETTE_NAMES = ['أزرق', 'أخضر', 'برتقالي', 'بنفسجي', 'أحمر', 'فيروزي', 'وردي', 'بني', 'رمادي', 'ذهبي'];
 
 const S = {
   uid: null, manager: false, me: null, projects: [], staff: [], pLoaded: false, sLoaded: false,
-  tab: 'projects', fStaff: 'all', fStatus: 'active', editing: null, confirmDel: null, confirmStaff: null, confirmPay: null, revEdit: {}, clients: [], editingClient: null, confirmClient: null, collapsed: {},
+  tab: 'projects', fStaff: 'all', fStatus: 'active', editing: null, confirmDel: null, confirmStaff: null, confirmPay: null, revEdit: {}, clients: [], editingClient: null, confirmClient: null, collapsed: {}, colorPick: null,
   noteEdit: {}, drafts: {}, pending: false, subs: []
 };
 
@@ -49,6 +51,12 @@ function toEmail(u) {
   if (u.includes('@')) return u;
   if (!/^[a-z0-9._-]{2,30}$/.test(u)) return null;
   return u + FAKE_DOMAIN;
+}
+function colorOf(id) {
+  const i = S.staff.findIndex(x => x.id === id);
+  if (i < 0) return '#64748b';
+  const s = S.staff[i];
+  return PALETTE.includes(s.color) ? s.color : PALETTE[i % PALETTE.length];
 }
 function staffName(id) { const s = S.staff.find(x => x.id === id); return s ? s.name : (id ? 'موظف محذوف' : 'بدون موظف'); }
 function parseD(s) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; }
@@ -116,7 +124,7 @@ function card(p, mode) {
   let h = `<article class="proj" data-id="${esc(p.id)}">`;
   h += `<div class="ph"><h3>${esc(p.name)}</h3><span class="pill s-${st}">${STATUS[st]}</span></div>`;
   const meta = [];
-  if (mode === 'm') meta.push(`<span class="who">${esc(staffName(p.assignee))}</span>`);
+  if (mode === 'm') meta.push(`<span class="who" style="background:${colorOf(p.assignee)};color:#fff">${esc(staffName(p.assignee))}</span>`);
   if (p.client) meta.push(`<span>${esc(p.client)}</span>`);
   if (p.type) meta.push(`<span>${esc(p.type)}</span>`);
   if (p.priority === 'urgent') meta.push('<span class="urgent">مستعجل</span>');
@@ -210,7 +218,7 @@ function renderManager() {
       const nAct = all.filter(isActive).length, nLate = all.filter(isLate).length, due = owed(all);
       const open = !S.collapsed[sid];
       return `<section class="group"><button class="gh" data-act="toggle-group" data-id="${esc(sid)}" aria-expanded="${open}">` +
-        `<span class="av" aria-hidden="true">${esc(name.trim().charAt(0))}</span>` +
+        `<span class="av" aria-hidden="true" style="background:${colorOf(sid)};color:#fff">${esc(name.trim().charAt(0))}</span>` +
         `<span class="gt"><b>${esc(name)}</b><small>${nAct} مشروع نشط${nLate ? ` · <i class="lt">${nLate} متأخر</i>` : ''}${due ? ` · مستحق له ${lyd(due)}` : ''}</small></span>` +
         `<span class="chev">${open ? '▾' : '◂'}</span></button>` +
         (open ? `<div class="glist">${items.map(p => card(p, 'm')).join('')}</div>` : '') + '</section>';
@@ -226,7 +234,9 @@ function renderManager() {
     const del = S.confirmStaff === s.id
       ? `<span><button class="btn small danger solid" data-act="staff-yes" data-id="${esc(s.id)}">تأكيد</button> <button class="btn small" data-act="staff-no">إلغاء</button></span>`
       : `${(s.login || '').includes('@') ? `<button class="btn small" data-act="staff-reset" data-id="${esc(s.id)}">رابط تغيير كلمة السر</button> ` : ''}<button class="btn small danger" data-act="staff-del" data-id="${esc(s.id)}">إزالة</button>`;
-    return `<div class="staff-row"><div><b>${esc(s.name)}</b><span class="muted" dir="ltr">${esc(s.login || '')}</span> <span class="muted">· ${n} مشروع نشط</span>${owedAmt ? `<span class="owed">مستحق له: ${lyd(owedAmt)}</span>` : ''}</div>${del}</div>`;
+    const swatches = S.colorPick === s.id ? `<div class="swatches" role="group" aria-label="لون ${esc(s.name)}">` + PALETTE.map((hex, i) =>
+      `<button class="sw${colorOf(s.id) === hex ? ' on' : ''}" data-act="set-color" data-id="${esc(s.id)}" data-v="${hex}" style="background:${hex}" aria-label="${PALETTE_NAMES[i]}" title="${PALETTE_NAMES[i]}"></button>`).join('') + '</div>' : '';
+    return `<div class="staff-item"><div class="staff-row"><button class="av av-btn" data-act="color-pick" data-id="${esc(s.id)}" style="background:${colorOf(s.id)};color:#fff" aria-label="تغيير لون ${esc(s.name)}" title="اضغط لتغيير اللون">${esc((s.name || '?').trim().charAt(0))}</button><div class="grow"><b>${esc(s.name)}</b><span class="muted" dir="ltr">${esc(s.login || '')}</span> <span class="muted">· ${n} مشروع نشط</span>${owedAmt ? `<span class="owed">مستحق له: ${lyd(owedAmt)}</span>` : ''}</div>${del}</div>${swatches}</div>`;
   }).join('');
   fillAssignee();
 }
@@ -320,7 +330,7 @@ document.addEventListener('focusout', () => { if (S.pending) { S.pending = false
 function stopSubs() { S.subs.forEach(u => { try { u(); } catch (e) { } }); S.subs = []; }
 function resetState() {
   stopSubs();
-  Object.assign(S, { uid: null, manager: false, me: null, projects: [], staff: [], pLoaded: false, sLoaded: false, tab: 'projects', fStaff: 'all', fStatus: 'active', editing: null, confirmDel: null, confirmStaff: null, confirmPay: null, revEdit: {}, clients: [], editingClient: null, confirmClient: null, collapsed: {}, noteEdit: {}, drafts: {} });
+  Object.assign(S, { uid: null, manager: false, me: null, projects: [], staff: [], pLoaded: false, sLoaded: false, tab: 'projects', fStaff: 'all', fStatus: 'active', editing: null, confirmDel: null, confirmStaff: null, confirmPay: null, revEdit: {}, clients: [], editingClient: null, confirmClient: null, collapsed: {}, colorPick: null, noteEdit: {}, drafts: {} });
   closeForm();
 }
 function startApp() {
@@ -366,6 +376,8 @@ document.addEventListener('click', e => {
   switch (act) {
     case 'logout': signOut(auth).then(() => { resetState(); show('login'); }); break;
     case 'tab': S.tab = el.dataset.tab; render(); break;
+    case 'color-pick': S.colorPick = S.colorPick === id ? null : id; render(); break;
+    case 'set-color': S.colorPick = null; run(() => updateDoc(doc(db, 'users', id), { color: v }), 'تم تغيير اللون'); break;
     case 'toggle-group': S.collapsed[id || ''] = !S.collapsed[id || '']; render(); break;
     case 'new': openForm(null); break;
     case 'cancel-form': closeForm(); break;
