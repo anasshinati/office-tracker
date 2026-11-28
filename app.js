@@ -1,0 +1,389 @@
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut }
+  from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getFirestore, collection, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot, query, where }
+  from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { firebaseConfig } from "./firebase-config.js";
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const STATUS = { new: 'جديد', doing: 'قيد التنفيذ', review: 'بانتظار المراجعة', done: 'مكتمل' };
+const ORDER = ['new', 'doing', 'review', 'done'];
+const TYPES = ['رندر خارجي', 'رندر داخلي', 'تصميم معماري', 'تصميم داخلي', 'فيديو / أنيميشن', 'تعديلات على مشروع سابق', 'أخرى'];
+const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+const FAKE_DOMAIN = '@office.local';
+
+const S = {
+  uid: null, manager: false, me: null, projects: [], staff: [], pLoaded: false, sLoaded: false,
+  tab: 'projects', fStaff: 'all', fStatus: 'active', editing: null, confirmDel: null, confirmStaff: null,
+  noteEdit: {}, drafts: {}, pending: false, subs: []
+};
+
+const configured = firebaseConfig.apiKey && firebaseConfig.apiKey !== 'PASTE_HERE';
+let app, auth, db;
+if (configured) {
+  app = initializeApp(firebaseConfig);
+  auth = getAuth(app);
+  db = getFirestore(app);
+}
+
+// ---------- helpers ----------
+let tt;
+function toast(m, err) { const t = $('toast'); t.textContent = m; t.className = 'toast' + (err ? ' err' : ''); t.hidden = false; clearTimeout(tt); tt = setTimeout(() => t.hidden = true, 3000); }
+function errText(e) {
+  const c = (e && e.code) || '';
+  if (c.includes('permission-denied')) return 'ما عندك صلاحية لهذا الإجراء.';
+  if (c.includes('invalid-credential') || c.includes('wrong-password') || c.includes('user-not-found') || c.includes('invalid-email')) return 'اسم المستخدم أو كلمة السر غلط.';
+  if (c.includes('email-already-in-use')) return 'اسم المستخدم هذا مستخدم من قبل.';
+  if (c.includes('weak-password')) return 'كلمة السر ضعيفة، استعمل 6 أحرف على الأقل.';
+  if (c.includes('too-many-requests')) return 'محاولات كثيرة، انتظر شوية وجرّب.';
+  if (c.includes('network')) return 'ما فيه اتصال بالإنترنت.';
+  return 'صار خطأ، جرّب مرة ثانية.';
+}
+async function run(fn, ok) {
+  try { await fn(); if (ok) toast(ok); return true; }
+  catch (e) { console.error(e); toast(errText(e), true); return false; }
+}
+function toEmail(u) {
+  u = (u || '').trim().toLowerCase();
+  if (u.includes('@')) return u;
+  if (!/^[a-z0-9._-]{2,30}$/.test(u)) return null;
+  return u + FAKE_DOMAIN;
+}
+function staffName(id) { const s = S.staff.find(x => x.id === id); return s ? s.name : (id ? 'موظف محذوف' : 'بدون موظف'); }
+function parseD(s) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; }
+function dayWord(n) { return n === 2 ? 'يومين' : (n >= 3 && n <= 10 ? n + ' أيام' : n + ' يوم'); }
+function dueInfo(p) {
+  const d = parseD(p.due); if (!d) return null;
+  const t = new Date(); t.setHours(0, 0, 0, 0);
+  const diff = Math.round((d - t) / 864e5); let rel = '', cls = '';
+  if (p.status !== 'done') {
+    if (diff < 0) { rel = 'متأخر ' + dayWord(-diff); cls = 'late'; }
+    else if (diff === 0) { rel = 'اليوم'; cls = 'soon'; }
+    else if (diff === 1) { rel = 'غداً'; cls = 'soon'; }
+    else { rel = 'باقي ' + dayWord(diff); if (diff <= 3) cls = 'soon'; }
+  }
+  return { label: d.getDate() + ' ' + MONTHS[d.getMonth()], rel, cls, diff };
+}
+const isActive = p => p.status !== 'done';
+const isLate = p => { const d = dueInfo(p); return isActive(p) && d && d.diff < 0; };
+function sortP(a, b) {
+  const da = a.status === 'done' ? 1 : 0, dbb = b.status === 'done' ? 1 : 0; if (da !== dbb) return da - dbb;
+  const x = parseD(a.due), y = parseD(b.due);
+  if (x && y && +x !== +y) return x - y; if (x && !y) return -1; if (!x && y) return 1;
+  return (b.createdAt || 0) - (a.createdAt || 0);
+}
+function byStatus(list) {
+  return list.filter(p => {
+    const st = STATUS[p.status] ? p.status : 'new';
+    if (S.fStatus === 'active') return st !== 'done';
+    if (S.fStatus === 'review') return st === 'review';
+    if (S.fStatus === 'done') return st === 'done';
+    return true;
+  });
+}
+function statusChips(list, el) {
+  const n = { active: list.filter(isActive).length, review: list.filter(p => p.status === 'review').length, done: list.filter(p => p.status === 'done').length, all: list.length };
+  const defs = [['active', 'النشطة'], ['review', 'للمراجعة'], ['done', 'المكتملة'], ['all', 'الكل']];
+  el.innerHTML = defs.map(d => `<button class="chip" data-act="fstatus" data-v="${d[0]}" aria-pressed="${S.fStatus === d[0]}">${d[1]}<i>${n[d[0]]}</i></button>`).join('');
+}
+
+// ---------- screens ----------
+function show(which) {
+  for (const id of ['login', 'setup', 'noaccess', 'app']) $(id).hidden = id !== which;
+}
+
+// ---------- card ----------
+function card(p, mode) {
+  const st = STATUS[p.status] ? p.status : 'new';
+  const due = dueInfo(p);
+  const link = /^https:\/\//.test(p.link || '') ? p.link : null;
+  let h = `<article class="proj" data-id="${esc(p.id)}">`;
+  h += `<div class="ph"><h3>${esc(p.name)}</h3><span class="pill s-${st}">${STATUS[st]}</span></div>`;
+  const meta = [];
+  if (mode === 'm') meta.push(`<span class="who">${esc(staffName(p.assignee))}</span>`);
+  if (p.client) meta.push(`<span>${esc(p.client)}</span>`);
+  if (p.type) meta.push(`<span>${esc(p.type)}</span>`);
+  if (p.priority === 'urgent') meta.push('<span class="urgent">مستعجل</span>');
+  if (meta.length) h += `<div class="meta">${meta.join('')}</div>`;
+  if (due) h += `<div class="due ${due.cls}">التسليم: ${due.label}${due.rel ? ` <b>· ${due.rel}</b>` : ''}</div>`;
+  if (p.notes) h += `<p class="notes"><span class="lbl">المطلوب</span>${esc(p.notes)}</p>`;
+  if (p.progress && !(mode === 'e' && S.noteEdit[p.id])) h += `<p class="notes"><span class="lbl">${mode === 'm' ? 'تحديث الموظف' : 'ملاحظتك'}</span>${esc(p.progress)}</p>`;
+  if (link) h += `<a href="${esc(link)}" target="_blank" rel="noopener">فتح ملفات المشروع</a>`;
+
+  if (mode === 'm') {
+    h += '<div class="acts">';
+    h += `<label><span class="sr">الحالة</span><select data-act="status" data-id="${esc(p.id)}">` +
+      ORDER.map(k => `<option value="${k}"${k === st ? ' selected' : ''}>${STATUS[k]}</option>`).join('') + '</select></label>';
+    h += `<button class="btn small" data-act="edit" data-id="${esc(p.id)}">تعديل</button>`;
+    if (S.confirmDel === p.id) h += `<button class="btn small danger solid" data-act="del-yes" data-id="${esc(p.id)}">تأكيد الحذف</button><button class="btn small" data-act="del-no">إلغاء</button>`;
+    else h += `<button class="btn small danger" data-act="del" data-id="${esc(p.id)}">حذف</button>`;
+    h += '</div>';
+  } else if (S.noteEdit[p.id]) {
+    const v = S.drafts[p.id] != null ? S.drafts[p.id] : (p.progress || '');
+    h += `<div class="note-edit"><label class="sr" for="n-${esc(p.id)}">ملاحظة التقدم</label><textarea id="n-${esc(p.id)}" data-act="draft" data-id="${esc(p.id)}" maxlength="1000" placeholder="وين وصلت؟ أي مشكلة أو نقص في المعلومات؟">${esc(v)}</textarea>` +
+      `<div class="acts" style="border:0;padding:0;margin:0"><button class="btn small primary" data-act="note-save" data-id="${esc(p.id)}">حفظ الملاحظة</button><button class="btn small" data-act="note-cancel" data-id="${esc(p.id)}">إلغاء</button></div></div>`;
+  } else {
+    h += '<div class="acts">';
+    if (st === 'new') h += `<button class="btn small primary" data-act="next" data-id="${esc(p.id)}" data-to="doing">بدأت العمل</button>`;
+    if (st === 'doing') h += `<button class="btn small primary" data-act="next" data-id="${esc(p.id)}" data-to="review">أرسلت للمراجعة</button>`;
+    if (st === 'review') h += '<span class="muted">بانتظار مراجعة المهندس</span>';
+    if (st !== 'done') h += `<button class="btn small" data-act="note-edit" data-id="${esc(p.id)}">${p.progress ? 'تعديل الملاحظة' : 'إضافة ملاحظة'}</button>`;
+    h += '</div>';
+  }
+  return h + '</article>';
+}
+
+// ---------- manager ----------
+function renderManager() {
+  $('tabP').setAttribute('aria-selected', S.tab === 'projects');
+  $('tabS').setAttribute('aria-selected', S.tab === 'staff');
+  $('paneProjects').hidden = S.tab !== 'projects';
+  $('paneStaff').hidden = S.tab !== 'staff';
+  const P = S.projects;
+  const act = P.filter(isActive).length, rev = P.filter(p => p.status === 'review').length, late = P.filter(isLate).length;
+  $('stats').innerHTML = `<div class="stat"><b>${act}</b><span>مشاريع نشطة</span></div>` +
+    `<div class="stat"><b>${rev}</b><span>بانتظار مراجعتك</span></div>` +
+    `<div class="stat${late ? ' alert' : ''}"><b>${late}</b><span>متأخرة</span></div>`;
+  let chips = `<button class="chip" data-act="fstaff" data-v="all" aria-pressed="${S.fStaff === 'all'}">كل الموظفين</button>`;
+  S.staff.forEach(s => {
+    const n = P.filter(p => p.assignee === s.id && isActive(p)).length;
+    chips += `<button class="chip" data-act="fstaff" data-v="${esc(s.id)}" aria-pressed="${S.fStaff === s.id}">${esc(s.name)}<i>${n}</i></button>`;
+  });
+  $('staffChips').innerHTML = chips;
+  const base = S.fStaff === 'all' ? P : P.filter(p => p.assignee === S.fStaff);
+  statusChips(base, $('statusChips'));
+  const list = byStatus(base).slice().sort(sortP);
+  if (!P.length) $('mList').innerHTML = '<div class="empty"><strong>ما فيه مشاريع بعد</strong>أضف موظفيك من تبويب «الموظفون»، ثم اضغط «+ مشروع جديد» وأسنده لواحد منهم.</div>';
+  else if (!list.length) $('mList').innerHTML = '<div class="empty">ما فيه مشاريع في هذه القائمة.</div>';
+  else $('mList').innerHTML = list.map(p => card(p, 'm')).join('');
+
+  const sl = $('staffList');
+  if (!S.staff.length) sl.innerHTML = '<div class="empty"><strong>ما أضفت أي موظف بعد</strong>استعمل النموذج فوق لإنشاء حساب لكل موظف.</div>';
+  else sl.innerHTML = S.staff.map(s => {
+    const n = P.filter(p => p.assignee === s.id && isActive(p)).length;
+    const del = S.confirmStaff === s.id
+      ? `<span><button class="btn small danger solid" data-act="staff-yes" data-id="${esc(s.id)}">تأكيد</button> <button class="btn small" data-act="staff-no">إلغاء</button></span>`
+      : `<button class="btn small danger" data-act="staff-del" data-id="${esc(s.id)}">إزالة</button>`;
+    return `<div class="staff-row"><div><b>${esc(s.name)}</b><span class="muted" dir="ltr">${esc(s.login || '')}</span> <span class="muted">· ${n} مشروع نشط</span></div>${del}</div>`;
+  }).join('');
+  fillAssignee();
+}
+function fillAssignee() {
+  const sel = $('fAssignee'), cur = sel.value;
+  sel.innerHTML = '<option value="">— بدون موظف —</option>' + S.staff.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
+  sel.value = cur; if (sel.value !== cur) sel.value = '';
+}
+function openForm(p) {
+  S.editing = p ? p.id : 'new';
+  $('formTitle').textContent = p ? 'تعديل المشروع' : 'مشروع جديد';
+  $('fName').value = p ? p.name || '' : '';
+  $('fClient').value = p ? p.client || '' : '';
+  $('fType').value = p && p.type ? p.type : TYPES[0];
+  fillAssignee();
+  $('fAssignee').value = p ? p.assignee || '' : (S.fStaff !== 'all' ? S.fStaff : '');
+  $('fDue').value = p ? p.due || '' : '';
+  $('fPrio').value = p && p.priority === 'urgent' ? 'urgent' : 'normal';
+  $('fLink').value = p ? p.link || '' : '';
+  $('fNotes').value = p ? p.notes || '' : '';
+  $('projForm').hidden = false;
+  $('projForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  $('fName').focus({ preventScroll: true });
+}
+function closeForm() { S.editing = null; $('projForm').hidden = true; }
+
+// ---------- employee ----------
+function renderEmployee() {
+  const mine = S.projects;
+  const act = mine.filter(isActive).length, late = mine.filter(isLate).length, rev = mine.filter(p => p.status === 'review').length;
+  $('eStats').innerHTML = `<div class="stat"><b>${act}</b><span>مشاريعي النشطة</span></div>` +
+    `<div class="stat"><b>${rev}</b><span>عند المراجعة</span></div>` +
+    `<div class="stat${late ? ' alert' : ''}"><b>${late}</b><span>متأخرة</span></div>`;
+  statusChips(mine, $('eChips'));
+  const list = byStatus(mine).slice().sort(sortP);
+  if (!mine.length) $('eList').innerHTML = '<div class="empty"><strong>ما فيه مشاريع مسندة لك حالياً</strong>أول ما يسند لك المهندس مشروع يظهر هنا.</div>';
+  else if (!list.length) $('eList').innerHTML = '<div class="empty">ما فيه مشاريع في هذه القائمة.</div>';
+  else $('eList').innerHTML = list.map(p => card(p, 'e')).join('');
+}
+
+// ---------- render ----------
+function render() {
+  const a = document.activeElement;
+  if (a && a.tagName === 'TEXTAREA' && a.closest && a.closest('#eList')) { S.pending = true; return; }
+  if ($('app').hidden) return;
+  const ready = S.pLoaded && S.sLoaded;
+  $('loading').hidden = ready;
+  $('manager').hidden = !(ready && S.manager);
+  $('employee').hidden = !(ready && !S.manager);
+  $('roleBadge').textContent = S.manager ? 'المدير' : 'موظف';
+  $('who').textContent = S.manager ? 'جميع المشاريع والموظفين' : (S.me ? 'أهلاً ' + S.me.name : '');
+  if (!ready) return;
+  if (S.manager) renderManager(); else renderEmployee();
+}
+document.addEventListener('focusout', () => { if (S.pending) { S.pending = false; setTimeout(render, 400); } });
+
+// ---------- session ----------
+function stopSubs() { S.subs.forEach(u => { try { u(); } catch (e) { } }); S.subs = []; }
+function resetState() {
+  stopSubs();
+  Object.assign(S, { uid: null, manager: false, me: null, projects: [], staff: [], pLoaded: false, sLoaded: false, tab: 'projects', fStaff: 'all', fStatus: 'active', editing: null, confirmDel: null, confirmStaff: null, noteEdit: {}, drafts: {} });
+  closeForm();
+}
+function startApp() {
+  show('app');
+  $('loading').hidden = false; $('loading').textContent = 'جارٍ التحميل…';
+  const slow = setTimeout(() => { if (!(S.pLoaded && S.sLoaded)) $('loading').textContent = 'الاتصال بطيء، ما زلنا نحاول…'; }, 10000);
+  const onErr = e => { console.error(e); clearTimeout(slow); $('loading').textContent = 'تعذر تحميل البيانات. تأكد من الاتصال وأعد فتح الصفحة.'; };
+  const mapDocs = snap => snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  if (S.manager) {
+    S.subs.push(onSnapshot(collection(db, 'projects'), snap => { S.projects = mapDocs(snap); S.pLoaded = true; render(); }, onErr));
+    S.subs.push(onSnapshot(collection(db, 'users'), snap => {
+      S.staff = mapDocs(snap).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0)); S.sLoaded = true; render();
+    }, onErr));
+  } else {
+    S.staff = [{ id: S.uid, ...S.me }]; S.sLoaded = true;
+    S.subs.push(onSnapshot(query(collection(db, 'projects'), where('assignee', '==', S.uid)), snap => { S.projects = mapDocs(snap); S.pLoaded = true; render(); }, onErr));
+  }
+  render();
+}
+async function bootstrap(user) {
+  resetState();
+  S.uid = user.uid;
+  try {
+    const adm = await getDoc(doc(db, 'config', 'admin'));
+    if (!adm.exists()) { $('sEmail').value = user.email && !user.email.endsWith(FAKE_DOMAIN) ? user.email : ''; show('setup'); return; }
+    if (adm.data().uid === user.uid) { S.manager = true; startApp(); return; }
+    const me = await getDoc(doc(db, 'users', user.uid));
+    if (me.exists()) { S.manager = false; S.me = me.data(); startApp(); return; }
+    show('noaccess');
+  } catch (e) {
+    console.error(e); show('login'); $('loginErr').textContent = errText(e);
+  }
+}
+
+// ---------- events ----------
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]'); if (!el || el.tagName === 'SELECT' || el.tagName === 'TEXTAREA') return;
+  const act = el.dataset.act, id = el.dataset.id, v = el.dataset.v;
+  const proj = id ? S.projects.find(p => p.id === id) : null;
+  switch (act) {
+    case 'logout': signOut(auth).then(() => { resetState(); show('login'); }); break;
+    case 'tab': S.tab = el.dataset.tab; render(); break;
+    case 'new': openForm(null); break;
+    case 'cancel-form': closeForm(); break;
+    case 'edit': if (proj) openForm(proj); break;
+    case 'fstaff': S.fStaff = v; render(); break;
+    case 'fstatus': S.fStatus = v; render(); break;
+    case 'del': S.confirmDel = id; render(); break;
+    case 'del-no': S.confirmDel = null; render(); break;
+    case 'del-yes': S.confirmDel = null; run(() => deleteDoc(doc(db, 'projects', id)), 'تم حذف المشروع'); break;
+    case 'staff-del': S.confirmStaff = id; render(); break;
+    case 'staff-no': S.confirmStaff = null; render(); break;
+    case 'staff-yes': S.confirmStaff = null; run(() => deleteDoc(doc(db, 'users', id)), 'تمت إزالة الموظف'); break;
+    case 'next': run(() => updateDoc(doc(db, 'projects', id), { status: el.dataset.to, updatedAt: Date.now() }), el.dataset.to === 'review' ? 'أُرسل للمراجعة' : 'تم تحديث الحالة'); break;
+    case 'note-edit': S.noteEdit[id] = true; S.drafts[id] = (proj && proj.progress) || ''; render(); setTimeout(() => { const t = $('n-' + id); if (t) t.focus(); }, 0); break;
+    case 'note-cancel': delete S.noteEdit[id]; delete S.drafts[id]; render(); break;
+    case 'note-save': {
+      const txt = (S.drafts[id] || '').trim();
+      delete S.noteEdit[id]; delete S.drafts[id];
+      run(() => updateDoc(doc(db, 'projects', id), { progress: txt, updatedAt: Date.now() }), 'تم حفظ الملاحظة');
+      render(); break;
+    }
+  }
+});
+document.addEventListener('change', e => {
+  const el = e.target;
+  if (el.dataset && el.dataset.act === 'status') {
+    const id = el.dataset.id, val = el.value;
+    run(() => updateDoc(doc(db, 'projects', id), { status: val, updatedAt: Date.now() }), 'تم تحديث الحالة');
+  }
+});
+document.addEventListener('input', e => { const el = e.target; if (el.dataset && el.dataset.act === 'draft') S.drafts[el.dataset.id] = el.value; });
+
+$('toSetup').addEventListener('click', () => show('setup'));
+$('toLogin').addEventListener('click', () => { if (auth.currentUser) signOut(auth); show('login'); });
+
+$('loginForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const err = $('loginErr'); err.textContent = '';
+  if (!configured) { err.textContent = 'لم يتم ربط Firebase بعد. راجع ملف SETUP.md.'; return; }
+  const email = toEmail($('lUser').value);
+  if (!email) { err.textContent = 'اسم المستخدم لازم يكون بحروف إنجليزية وأرقام فقط.'; return; }
+  const btn = $('btnLogin'); btn.disabled = true;
+  try { await signInWithEmailAndPassword(auth, email, $('lPass').value); }
+  catch (ex) { err.textContent = errText(ex); }
+  btn.disabled = false;
+});
+
+$('setupForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const err = $('setupErr'); err.textContent = '';
+  if (!configured) { err.textContent = 'لم يتم ربط Firebase بعد. راجع ملف SETUP.md.'; return; }
+  const btn = $('btnSetup'); btn.disabled = true;
+  try {
+    let user = auth.currentUser;
+    if (!user) {
+      const email = $('sEmail').value.trim().toLowerCase(), pass = $('sPass').value;
+      if (!email || pass.length < 6) { err.textContent = 'اكتب إيميلك وكلمة سر من 6 أحرف على الأقل.'; btn.disabled = false; return; }
+      user = (await createUserWithEmailAndPassword(auth, email, pass)).user;
+    }
+    try { await setDoc(doc(db, 'config', 'admin'), { uid: user.uid, code: $('sCode').value.trim() }); }
+    catch (ex) {
+      err.textContent = (ex.code || '').includes('permission-denied') ? 'الكود غلط، أو المكتب معدّ من قبل.' : errText(ex);
+      btn.disabled = false; return;
+    }
+    await bootstrap(user);
+  } catch (ex) {
+    err.textContent = (ex.code || '').includes('email-already-in-use') ? 'هذا الإيميل مسجل. ارجع لتسجيل الدخول واستعمله.' : errText(ex);
+  }
+  btn.disabled = false;
+});
+
+$('projForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const name = $('fName').value.trim(); if (!name) { $('fName').focus(); return; }
+  const link = $('fLink').value.trim();
+  if (link && !/^https:\/\//.test(link)) { toast('الرابط لازم يبدأ بـ https://', true); return; }
+  const data = {
+    name, client: $('fClient').value.trim(), type: $('fType').value, assignee: $('fAssignee').value,
+    due: $('fDue').value, priority: $('fPrio').value, link, notes: $('fNotes').value.trim(), updatedAt: Date.now()
+  };
+  const editing = S.editing, btn = $('btnSave'); btn.disabled = true;
+  const job = editing === 'new'
+    ? () => addDoc(collection(db, 'projects'), { ...data, status: 'new', createdAt: Date.now() })
+    : () => updateDoc(doc(db, 'projects', editing), data);
+  run(job, editing === 'new' ? 'تمت إضافة المشروع' : 'تم حفظ التعديل').then(ok => { btn.disabled = false; if (ok) closeForm(); });
+});
+
+let secAuth = null;
+$('staffForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const err = $('staffErr'); err.textContent = '';
+  const name = $('nName').value.trim(), login = $('nUser').value.trim().toLowerCase(), pass = $('nPass').value;
+  const email = toEmail(login);
+  if (!email) { err.textContent = 'اسم المستخدم لازم يكون بحروف إنجليزية وأرقام فقط، مثل: ali'; return; }
+  if (pass.length < 6) { err.textContent = 'كلمة السر لازم تكون 6 أحرف على الأقل.'; return; }
+  const btn = $('btnStaff'); btn.disabled = true;
+  try {
+    // نستعمل نسخة ثانية من Firebase لإنشاء الحساب، حتى لا يخرج المدير من حسابه.
+    if (!secAuth) secAuth = getAuth(initializeApp(firebaseConfig, 'secondary'));
+    const cred = await createUserWithEmailAndPassword(secAuth, email, pass);
+    const uid = cred.user.uid;
+    await signOut(secAuth);
+    await setDoc(doc(db, 'users', uid), { name, login: login.endsWith(FAKE_DOMAIN) ? login.replace(FAKE_DOMAIN, '') : login, createdAt: Date.now() });
+    $('staffForm').reset();
+    toast('تمت إضافة ' + name);
+  } catch (ex) { console.error(ex); err.textContent = errText(ex); }
+  btn.disabled = false;
+});
+
+// ---------- init ----------
+$('fType').innerHTML = TYPES.map(t => `<option>${esc(t)}</option>`).join('');
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => { });
+if (!configured) {
+  show('login');
+  $('loginErr').textContent = 'لم يتم ربط Firebase بعد. راجع ملف SETUP.md.';
+} else {
+  show('login');
+  onAuthStateChanged(auth, user => { if (user) bootstrap(user); else { resetState(); show('login'); } });
+}

@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>متابعة المشاريع</title>
+<meta name="theme-color" content="#1d5f8a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="المشاريع">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<style>html,body{margin:0}</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- تسجيل الدخول -->
+  <section id="login" class="auth" hidden>
+    <img class="logo" src="icons/icon-192.png" alt="">
+    <h1 style="text-align:center;margin-bottom:16px">متابعة المشاريع</h1>
+    <form id="loginForm" class="panel">
+      <div class="grid">
+        <div class="fld full"><label for="lUser">اسم المستخدم أو الإيميل</label>
+          <input id="lUser" autocomplete="username" autocapitalize="none" autocorrect="off" dir="ltr" required></div>
+        <div class="fld full"><label for="lPass">كلمة السر</label>
+          <input id="lPass" type="password" autocomplete="current-password" dir="ltr" required></div>
+        <div class="full"><button class="btn primary" type="submit" id="btnLogin" style="width:100%">دخول</button></div>
+      </div>
+      <p class="err-msg" id="loginErr" role="alert"></p>
+    </form>
+    <div style="text-align:center"><button class="linkbtn" id="toSetup" type="button">أول مرة؟ إعداد المكتب (للمدير فقط)</button></div>
+  </section>
+
+  <!-- إعداد أول مرة -->
+  <section id="setup" class="auth" hidden>
+    <h1 style="text-align:center;margin-bottom:16px">إعداد المكتب</h1>
+    <form id="setupForm" class="panel">
+      <p class="muted" style="margin-bottom:12px">هذه الشاشة للمدير مرة واحدة فقط. أنشئ حسابك، واكتب كود الإعداد اللي حطيته في ملف القواعد (firestore.rules).</p>
+      <div class="grid">
+        <div class="fld full"><label for="sEmail">إيميلك</label><input id="sEmail" type="email" autocomplete="username" dir="ltr"></div>
+        <div class="fld full"><label for="sPass">كلمة سر (6 أحرف على الأقل)</label><input id="sPass" type="password" autocomplete="new-password" dir="ltr"></div>
+        <div class="fld full"><label for="sCode">كود الإعداد</label><input id="sCode" required></div>
+        <div class="full"><button class="btn primary" type="submit" id="btnSetup" style="width:100%">إنشاء حساب المدير</button></div>
+      </div>
+      <p class="err-msg" id="setupErr" role="alert"></p>
+    </form>
+    <div style="text-align:center"><button class="linkbtn" id="toLogin" type="button">رجوع لتسجيل الدخول</button></div>
+  </section>
+
+  <!-- حساب بدون صلاحية -->
+  <section id="noaccess" class="auth" hidden>
+    <div class="panel">
+      <h2>حسابك غير مفعّل</h2>
+      <p class="muted">سجلت الدخول لكن المدير ما أضافك كموظف. تواصل معه، ثم أعد المحاولة.</p>
+      <div class="form-acts"><button class="btn" data-act="logout">تسجيل الخروج</button></div>
+    </div>
+  </section>
+
+  <div id="app" hidden>
+    <header class="top">
+      <div>
+        <h1>متابعة المشاريع</h1>
+        <p id="who" class="muted"></p>
+      </div>
+      <div class="top-r">
+        <span id="roleBadge" class="badge"></span>
+        <button class="btn small" data-act="logout">خروج</button>
+      </div>
+    </header>
+
+    <div id="banner" class="banner" hidden></div>
+    <div id="loading" class="empty">جارٍ التحميل…</div>
+
+    <!-- المدير -->
+    <section id="manager" hidden>
+      <nav class="tabs" role="tablist">
+        <button class="tab" role="tab" data-act="tab" data-tab="projects" id="tabP">المشاريع</button>
+        <button class="tab" role="tab" data-act="tab" data-tab="staff" id="tabS">الموظفون</button>
+      </nav>
+
+      <div id="paneProjects">
+        <div class="stats" id="stats"></div>
+        <div class="toolbar"><button class="btn primary" data-act="new" id="btnNew">+ مشروع جديد</button></div>
+
+        <form id="projForm" class="panel" hidden>
+          <h2 id="formTitle">مشروع جديد</h2>
+          <div class="grid">
+            <div class="fld full"><label for="fName">اسم المشروع</label><input id="fName" maxlength="120" placeholder="مثال: فيلا السيد أحمد، الواجهة الأمامية" required></div>
+            <div class="fld"><label for="fClient">العميل</label><input id="fClient" maxlength="80"></div>
+            <div class="fld"><label for="fType">نوع العمل</label><select id="fType"></select></div>
+            <div class="fld"><label for="fAssignee">الموظف المسؤول</label><select id="fAssignee"></select></div>
+            <div class="fld"><label for="fDue">موعد التسليم</label><input id="fDue" type="date"></div>
+            <div class="fld"><label for="fPrio">الأولوية</label>
+              <select id="fPrio"><option value="normal">عادية</option><option value="urgent">مستعجلة</option></select></div>
+            <div class="fld"><label for="fLink">رابط الملفات (اختياري)</label><input id="fLink" type="url" inputmode="url" dir="ltr" placeholder="https://drive.google.com/..."></div>
+            <div class="fld full"><label for="fNotes">تفاصيل المطلوب</label><textarea id="fNotes" maxlength="2000" placeholder="عدد الصور، الزوايا، الدقة، ملاحظات العميل…"></textarea></div>
+          </div>
+          <div class="form-acts">
+            <button class="btn primary" type="submit" id="btnSave">حفظ</button>
+            <button class="btn" type="button" data-act="cancel-form">إلغاء</button>
+          </div>
+        </form>
+
+        <div class="chips" id="staffChips" aria-label="تصفية حسب الموظف"></div>
+        <div class="chips" id="statusChips" aria-label="تصفية حسب الحالة"></div>
+        <div class="list" id="mList"></div>
+      </div>
+
+      <div id="paneStaff" hidden>
+        <form id="staffForm" class="panel">
+          <h2>إضافة موظف</h2>
+          <div class="grid">
+            <div class="fld"><label for="nName">الاسم</label><input id="nName" maxlength="60" required></div>
+            <div class="fld"><label for="nUser">اسم المستخدم أو الإيميل</label><input id="nUser" dir="ltr" autocapitalize="none" autocorrect="off" placeholder="مثال: ali" required></div>
+            <div class="fld full"><label for="nPass">كلمة السر (6 أحرف على الأقل)</label><input id="nPass" type="text" dir="ltr" minlength="6" autocomplete="off" required></div>
+            <div class="full"><button class="btn primary" type="submit" id="btnStaff">إضافة الموظف</button></div>
+          </div>
+          <p class="muted" style="margin-top:10px">أعطِ الموظف اسم المستخدم وكلمة السر بنفسك. لو نسيها، أضف له حساباً جديداً باسم مستخدم مختلف.</p>
+          <p class="err-msg" id="staffErr" role="alert"></p>
+        </form>
+        <div class="panel">
+          <h2>الموظفون</h2>
+          <div id="staffList"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- الموظف -->
+    <section id="employee" hidden>
+      <div id="empMain">
+        <div class="stats" id="eStats"></div>
+        <div class="chips" id="eChips"></div>
+        <div class="list" id="eList"></div>
+      </div>
+    </section>
+  </div>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
