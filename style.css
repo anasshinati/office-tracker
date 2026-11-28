@@ -205,6 +205,9 @@ div.rev textarea{color:var(--ink)}
 .group .glist{border-inline-start-color:var(--gc)}
 
 /* شعار المكتب في شاشة الدخول (أسود شفاف، يُعكس في الوضع الداكن) */
-.logo-office{display:block;margin:0 auto 12px;width:min(210px,60%);height:auto}
+.logo-office{display:block;margin:0 auto 12px;width:min(150px,45%);height:auto}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .logo-office{filter:invert(1)}}
 :root[data-theme="dark"] .logo-office{filter:invert(1)}
+
+.auth-top{display:flex;justify-content:flex-start;margin-bottom:4px}
+.theme-btn{display:inline-flex;align-items:center;justify-content:center;width:44px;padding:0}

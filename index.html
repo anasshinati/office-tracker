@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>متابعة المشاريع</title>
+<script>try{var t=localStorage.getItem("theme");if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 <meta name="theme-color" content="#1d5f8a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -20,6 +21,7 @@
 
   <!-- تسجيل الدخول -->
   <section id="login" class="auth" hidden>
+    <div class="auth-top"><button class="btn small theme-btn" data-act="theme" type="button"></button></div>
     <img class="logo-office" src="logo.png" alt="Acacia">
     <h1 style="text-align:center;margin-bottom:16px">متابعة المشاريع</h1>
     <form id="loginForm" class="panel">
@@ -69,6 +71,7 @@
       </div>
       <div class="top-r">
         <span id="roleBadge" class="badge"></span>
+        <button class="btn small theme-btn" data-act="theme" type="button"></button>
         <button class="btn small" data-act="logout">خروج</button>
       </div>
     </header>
