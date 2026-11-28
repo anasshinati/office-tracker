@@ -215,9 +215,12 @@ function renderEmployee() {
   $('eStats').innerHTML = `<div class="stat"><b>${act}</b><span>مشاريعي النشطة</span></div>` +
     `<div class="stat"><b>${rev}</b><span>عند المراجعة</span></div>` +
     `<div class="stat${late ? ' alert' : ''}"><b>${late}</b><span>متأخرة</span></div>`;
-  const o = owed(mine), r = received(mine);
-  $('eMoney').hidden = !(o || r);
-  $('eMoney').innerHTML = `<div><span>مستحق لك (مشاريع مكتملة)</span><b>${lyd(o)}</b></div><div><span>تم تسديده لك</span><b>${lyd(r)}</b></div>`;
+  const unpaid = mine.filter(p => !p.paid).reduce((s, p) => s + feeOf(p), 0);
+  const o = owed(mine), r = received(mine), working = unpaid - o;
+  $('eMoney').hidden = !(unpaid || r);
+  $('eMoney').innerHTML = `<div class="hero"><span>أتعابك التي لم تستلمها بعد</span><b>${lyd(unpaid)}</b>` +
+    `<small>مستحقة الآن (مشاريع مكتملة): ${lyd(o)} · على مشاريع قيد العمل: ${lyd(working)}</small></div>` +
+    (r ? `<div class="sub"><span>تم تسديده لك</span><b>${lyd(r)}</b></div>` : '');
   statusChips(mine, $('eChips'));
   const list = byStatus(mine).slice().sort(sortP);
   if (!mine.length) $('eList').innerHTML = '<div class="empty"><strong>ما فيه مشاريع مسندة لك حالياً</strong>أول ما يسند لك المهندس مشروع يظهر هنا.</div>';

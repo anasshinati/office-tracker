@@ -140,3 +140,11 @@ button{font-family:inherit}
 .money span{font-size:.82rem;color:var(--muted)}
 .money b{font-size:1.25rem;font-variant-numeric:tabular-nums}
 .owed{color:var(--s-review-fg);font-weight:600;margin-inline-start:6px}
+
+.emoney{flex-direction:column;gap:8px}
+.emoney .hero{background:var(--accent);color:var(--accent-ink);border:0;border-radius:12px;padding:14px 16px;flex:none;gap:2px}
+.emoney .hero span{color:inherit;opacity:.9;font-size:.9rem}
+.emoney .hero b{font-size:2.1rem;line-height:1.2}
+.emoney .hero small{opacity:.9;font-size:.82rem;line-height:1.5}
+.emoney .sub{flex:none;flex-direction:row;justify-content:space-between;align-items:center;padding:8px 14px}
+.emoney .sub b{font-size:1.05rem}
