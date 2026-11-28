@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut }
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, signOut }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { getFirestore, collection, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot, query, where }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
@@ -164,7 +164,7 @@ function renderManager() {
     const n = P.filter(p => p.assignee === s.id && isActive(p)).length;
     const del = S.confirmStaff === s.id
       ? `<span><button class="btn small danger solid" data-act="staff-yes" data-id="${esc(s.id)}">تأكيد</button> <button class="btn small" data-act="staff-no">إلغاء</button></span>`
-      : `<button class="btn small danger" data-act="staff-del" data-id="${esc(s.id)}">إزالة</button>`;
+      : `${(s.login || '').includes('@') ? `<button class="btn small" data-act="staff-reset" data-id="${esc(s.id)}">رابط تغيير كلمة السر</button> ` : ''}<button class="btn small danger" data-act="staff-del" data-id="${esc(s.id)}">إزالة</button>`;
     return `<div class="staff-row"><div><b>${esc(s.name)}</b><span class="muted" dir="ltr">${esc(s.login || '')}</span> <span class="muted">· ${n} مشروع نشط</span></div>${del}</div>`;
   }).join('');
   fillAssignee();
@@ -279,6 +279,11 @@ document.addEventListener('click', e => {
     case 'del-yes': S.confirmDel = null; run(() => deleteDoc(doc(db, 'projects', id)), 'تم حذف المشروع'); break;
     case 'staff-del': S.confirmStaff = id; render(); break;
     case 'staff-no': S.confirmStaff = null; render(); break;
+    case 'staff-reset': {
+      const s = S.staff.find(x => x.id === id);
+      if (s && s.login && s.login.includes('@')) run(() => sendPasswordResetEmail(auth, s.login), 'أُرسل رابط تغيير كلمة السر إلى ' + s.login);
+      break;
+    }
     case 'staff-yes': S.confirmStaff = null; run(() => deleteDoc(doc(db, 'users', id)), 'تمت إزالة الموظف'); break;
     case 'next': run(() => updateDoc(doc(db, 'projects', id), { status: el.dataset.to, updatedAt: Date.now() }), el.dataset.to === 'review' ? 'أُرسل للمراجعة' : 'تم تحديث الحالة'); break;
     case 'note-edit': S.noteEdit[id] = true; S.drafts[id] = (proj && proj.progress) || ''; render(); setTimeout(() => { const t = $('n-' + id); if (t) t.focus(); }, 0); break;
@@ -300,6 +305,15 @@ document.addEventListener('change', e => {
 });
 document.addEventListener('input', e => { const el = e.target; if (el.dataset && el.dataset.act === 'draft') S.drafts[el.dataset.id] = el.value; });
 
+$('forgot').addEventListener('click', async () => {
+  const err = $('loginErr'); err.textContent = '';
+  if (!configured) { err.textContent = 'لم يتم ربط Firebase بعد.'; return; }
+  const u = $('lUser').value.trim().toLowerCase();
+  if (!u) { err.textContent = 'اكتب إيميلك في الخانة فوق، ثم اضغط «نسيت كلمة السر».'; return; }
+  if (!u.includes('@')) { err.textContent = 'حسابك باسم مستخدم بدون إيميل. اطلب من المدير يغيّر لك كلمة السر.'; return; }
+  try { await sendPasswordResetEmail(auth, u); } catch (ex) { console.error(ex); if (!(ex.code || '').includes('user-not-found')) { err.textContent = errText(ex); return; } }
+  toast('إذا كان الإيميل مسجل، وصله رابط تغيير كلمة السر. شيّك على الرسائل والبريد المزعج.');
+});
 $('toSetup').addEventListener('click', () => show('setup'));
 $('toLogin').addEventListener('click', () => { if (auth.currentUser) signOut(auth); show('login'); });
 

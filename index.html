@@ -32,6 +32,7 @@
       </div>
       <p class="err-msg" id="loginErr" role="alert"></p>
     </form>
+    <div style="text-align:center"><button class="linkbtn" id="forgot" type="button">نسيت كلمة السر؟</button></div>
     <div style="text-align:center"><button class="linkbtn" id="toSetup" type="button">أول مرة؟ إعداد المكتب (للمدير فقط)</button></div>
   </section>
 
@@ -115,11 +116,11 @@
           <h2>إضافة موظف</h2>
           <div class="grid">
             <div class="fld"><label for="nName">الاسم</label><input id="nName" maxlength="60" required></div>
-            <div class="fld"><label for="nUser">اسم المستخدم أو الإيميل</label><input id="nUser" dir="ltr" autocapitalize="none" autocorrect="off" placeholder="مثال: ali" required></div>
+            <div class="fld"><label for="nUser">إيميل الموظف (الأفضل) أو اسم مستخدم</label><input id="nUser" dir="ltr" autocapitalize="none" autocorrect="off" placeholder="name@gmail.com" required></div>
             <div class="fld full"><label for="nPass">كلمة السر (6 أحرف على الأقل)</label><input id="nPass" type="text" dir="ltr" minlength="6" autocomplete="off" required></div>
             <div class="full"><button class="btn primary" type="submit" id="btnStaff">إضافة الموظف</button></div>
           </div>
-          <p class="muted" style="margin-top:10px">أعطِ الموظف اسم المستخدم وكلمة السر بنفسك. لو نسيها، أضف له حساباً جديداً باسم مستخدم مختلف.</p>
+          <p class="muted" style="margin-top:10px">استعمل إيميل الموظف الحقيقي عشان يقدر يسترجع كلمة السر بنفسه. مع اسم المستخدم البسيط ما فيه استرجاع، وتضيف له حساباً جديداً لو نسيها.</p>
           <p class="err-msg" id="staffErr" role="alert"></p>
         </form>
         <div class="panel">
