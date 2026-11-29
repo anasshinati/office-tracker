@@ -19,8 +19,8 @@ $isManager = (PUSH_MANAGER_UID === '' || $uid === PUSH_MANAGER_UID);
 function cut($t, $n) { return function_exists('mb_substr') ? mb_substr($t, 0, $n, 'UTF-8') : substr($t, 0, $n * 2); }
 $title = cut((string)($in['title'] ?? 'مشروع جديد'), 80);
 $body = cut((string)($in['body'] ?? ''), 160);
-// غير المدير (الموظف) يرسل للمدير فقط إشعار «جاهز للمراجعة» بنص ثابت
-if (!$isManager) $title = 'مشروع جاهز للمراجعة';
+// غير المدير (الموظف) يقدر يرسل عنواناً من القائمة فقط
+if (!$isManager && !in_array($title, ['مشروع جاهز للمراجعة', 'بدأ العمل على مشروع'], true)) $title = 'مشروع جاهز للمراجعة';
 $tag = preg_replace('/[^\p{L}\p{N}_-]/u', '', cut((string)($in['tag'] ?? 'aca'), 60)) ?: 'aca';
 $payload = json_encode(['title' => $title, 'body' => $body, 'tag' => $tag, 'url' => './'], JSON_UNESCAPED_UNICODE);
 try {

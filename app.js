@@ -546,8 +546,8 @@ document.addEventListener('click', e => {
     }
     case 'staff-yes': S.confirmStaff = null; run(() => deleteDoc(doc(db, 'users', id)), 'تمت إزالة الموظف'); break;
     case 'next': run(() => updateDoc(doc(db, 'projects', id), el.dataset.to === 'review' ? { status: 'review', submittedAt: serverTimestamp(), updatedAt: Date.now() } : { status: el.dataset.to, updatedAt: Date.now() }), el.dataset.to === 'review' ? 'أُرسل للمراجعة' : 'تم تحديث الحالة').then(ok => { if (!ok || !S.adminUid || !proj) return; const who = (S.me && S.me.name) || 'موظف', to = el.dataset.to;
-      if (to === 'review') notifyUser(S.adminUid, 'مشروع جاهز للمراجعة', who + ': ' + (proj.name || ''), 'review-' + id);
-      else if (to === 'doing' && proj.status === 'new') notifyUser(S.adminUid, 'بدأ العمل على مشروع', who + ': ' + (proj.name || ''), 'start-' + id); }); break;
+      if (to === 'review') notifyUser(S.adminUid, 'مشروع جاهز للمراجعة', who + ' أرسل «' + (proj.name || '') + '» للمراجعة', 'review-' + id);
+      else if (to === 'doing' && proj.status === 'new') notifyUser(S.adminUid, 'بدأ العمل على مشروع', who + ' بدأ العمل على «' + (proj.name || '') + '»', 'start-' + id); }); break;
     case 'note-edit': S.noteEdit[id] = true; S.drafts[id] = (proj && proj.progress) || ''; render(); setTimeout(() => { const t = $('n-' + id); if (t) t.focus(); }, 0); break;
     case 'note-cancel': delete S.noteEdit[id]; delete S.drafts[id]; render(); break;
     case 'note-save': {
