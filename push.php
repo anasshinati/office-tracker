@@ -26,7 +26,7 @@ if (!$isManager) {
     $title = $kind === 'start' ? 'بدأ العمل على مشروع' : 'مشروع جاهز للمراجعة';
 }
 // كل نوع له دائرة ملونة قبل العنوان وبعده، وأيقونة بلون مختلف
-$styles = ['start' => ['🟢', 'icons/n-start.png'], 'rev' => ['🟣', 'icons/n-rev.png'], 'review' => ['🟠', 'icons/n-review.png']];
+$styles = ['start' => ['🟢', 'icons/n-start.png'], 'rev' => ['🟣', 'icons/n-rev.png'], 'review' => ['🟠', 'icons/n-review.png'], 'new' => ['🟢', 'icons/n-start.png']];
 $icon = 'icons/icon-192.png';
 if (isset($styles[$kind])) { $title = $styles[$kind][0] . ' ' . $title . ' ' . $styles[$kind][0]; $icon = $styles[$kind][1]; }
 $tag = preg_replace('/[^\p{L}\p{N}_-]/u', '', cut((string)($in['tag'] ?? 'aca'), 60)) ?: 'aca';

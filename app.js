@@ -403,7 +403,7 @@ async function notifyUser(uid, title, body, tag, kind) {
     }
   } catch (e) { console.error(e); if (S.manager) toast('تعذر إرسال الإشعار: ' + (e.message || e), true); }
 }
-const notifyAssignee = (uid, name, due) => notifyUser(uid, 'مشروع جديد', name + (due ? ' · التسليم ' + due : ''), 'new-' + name);
+const notifyAssignee = (uid, name, due) => notifyUser(uid, 'مشروع جديد', name + (due ? ' · التسليم ' + due : ''), 'new-' + name, 'new');
 
 // ---------- employee ----------
 function renderEmployee() {
