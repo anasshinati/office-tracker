@@ -83,6 +83,7 @@
     <section id="manager" hidden>
       <nav class="tabs" role="tablist">
         <button class="tab" role="tab" data-act="tab" data-tab="projects" id="tabP">المشاريع</button>
+        <button class="tab" role="tab" data-act="tab" data-tab="accounts" id="tabA">الحسابات</button>
         <button class="tab" role="tab" data-act="tab" data-tab="clients" id="tabC">الزبائن</button>
         <button class="tab" role="tab" data-act="tab" data-tab="staff" id="tabS">الموظفون</button>
       </nav>
@@ -117,6 +118,10 @@
         <div class="chips" id="staffChips" aria-label="تصفية حسب الموظف"></div>
         <div class="chips" id="statusChips" aria-label="تصفية حسب الحالة"></div>
         <div class="list" id="mList"></div>
+      </div>
+
+      <div id="paneAccounts" hidden>
+        <div id="accounts"></div>
       </div>
 
       <div id="paneClients" hidden>

@@ -203,6 +203,9 @@ function renderManager() {
   $('tabP').setAttribute('aria-selected', S.tab === 'projects');
   $('tabS').setAttribute('aria-selected', S.tab === 'staff');
   $('tabC').setAttribute('aria-selected', S.tab === 'clients');
+  $('tabA').setAttribute('aria-selected', S.tab === 'accounts');
+  $('paneAccounts').hidden = S.tab !== 'accounts';
+  renderAccounts();
   $('paneClients').hidden = S.tab !== 'clients';
   renderClients();
   $('paneProjects').hidden = S.tab !== 'projects';
@@ -259,6 +262,32 @@ function renderManager() {
     return `<div class="staff-item"><div class="staff-row"><button class="av av-btn" data-act="color-pick" data-id="${esc(s.id)}" style="background:${colorOf(s.id)};color:#fff" aria-label="تغيير لون ${esc(s.name)}" title="اضغط لتغيير اللون">${esc((s.name || '?').trim().charAt(0))}</button><div class="grow"><b>${esc(s.name)}</b><span class="muted" dir="ltr">${esc(s.login || '')}</span> <span class="muted">· ${n} مشروع نشط</span>${owedAmt ? `<span class="owed">مستحق له: ${lyd(owedAmt)}</span>` : ''}</div>${del}</div>${swatches}</div>`;
   }).join('');
   fillAssignee();
+}
+function calcFees(list) {
+  const total = list.reduce((s, p) => s + feeOf(p), 0);
+  const paid = list.filter(p => p.paid).reduce((s, p) => s + feeOf(p), 0);
+  const dueNow = owed(list), rem = total - paid;
+  return { total, paid, rem, dueNow, working: rem - dueNow, n: list.filter(p => feeOf(p)).length };
+}
+function figs(f) {
+  return `<div class="figs"><div class="fig"><span>إجمالي الأتعاب</span><b>${lyd(f.total)}</b></div>` +
+    `<div class="fig"><span>تم تسديده</span><b>${lyd(f.paid)}</b></div>` +
+    `<div class="fig rem"><span>المتبقي</span><b>${lyd(f.rem)}</b></div></div>` +
+    (f.rem ? `<p class="muted fsub">من المتبقي: مستحق الآن (مشاريع مكتملة) <b>${lyd(f.dueNow)}</b> · على مشاريع قيد العمل <b>${lyd(f.working)}</b></p>` : '');
+}
+function renderAccounts() {
+  if (S.tab !== 'accounts') return;
+  const P = S.projects, all = calcFees(P);
+  let h = `<div class="panel acc-total"><h2>إجمالي المكتب</h2>${figs(all)}<p class="muted fsub">${all.n} مشروع له أتعاب</p></div>`;
+  S.staff.forEach(s => {
+    const mine = P.filter(p => p.assignee === s.id), f = calcFees(mine);
+    h += `<div class="panel acc"><div class="acc-h"><span class="av" style="background:${colorOf(s.id)};color:#fff">${esc((s.name || '?').trim().charAt(0))}</span>` +
+      `<div><b>${esc(s.name)}</b><span class="muted">${mine.length} مشروع · ${f.n} له أتعاب</span></div></div>${figs(f)}</div>`;
+  });
+  const ids = S.staff.map(s => s.id), orphan = P.filter(p => !ids.includes(p.assignee || '')), fo = calcFees(orphan);
+  if (fo.total) h += `<div class="panel acc"><div class="acc-h"><span class="av" style="background:#64748b;color:#fff">؟</span><div><b>بدون موظف / موظف محذوف</b><span class="muted">${orphan.length} مشروع</span></div></div>${figs(fo)}</div>`;
+  if (!S.staff.length && !P.length) h = '<div class="empty"><strong>ما فيه بيانات بعد</strong>أضف موظفين ومشاريع بأتعاب وتظهر هنا الحسابات.</div>';
+  $('accounts').innerHTML = h;
 }
 function renderClients() {
   const cl = S.clients, el = $('clientList');

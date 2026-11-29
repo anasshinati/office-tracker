@@ -214,3 +214,17 @@ div.rev textarea{color:var(--ink)}
 .theme-btn{display:inline-flex;align-items:center;justify-content:center;width:44px;padding:0}
 
 .proj a,.linkbtn{text-decoration:underline;text-underline-offset:3px}
+
+/* الحسابات */
+.figs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.fig{display:flex;flex-direction:column;background:var(--field);border-radius:10px;padding:8px 10px;min-width:0}
+.fig span{font-size:.78rem;color:var(--muted)}
+.fig b{font-size:1.05rem;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.fig.rem{background:var(--ink);color:var(--bg)}
+.fig.rem span{color:inherit;opacity:.8}
+.fsub{margin:8px 0 0;font-size:.82rem}
+.fsub b{color:var(--ink);font-weight:600}
+.acc-h{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.acc-h b{display:block;font-size:1.2rem}
+.acc{margin-bottom:12px}
+.acc-total h2{margin-bottom:12px}
