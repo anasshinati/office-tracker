@@ -519,7 +519,7 @@ document.addEventListener('click', e => {
       const txt = (S.drafts['r' + id] || '').trim();
       delete S.revEdit[id]; delete S.drafts['r' + id];
       const pj = S.projects.find(x => x.id === id);
-      run(() => updateDoc(doc(db, 'projects', id), { revisionNote: txt, updatedAt: Date.now() }), 'تم حفظ التعديلات المطلوبة').then(ok => { if (ok && txt && pj && pj.assignee) notifyUser(pj.assignee, 'تعديلات مطلوبة: ' + (pj.name || ''), txt.slice(0, 120), 'rev-' + id); });
+      run(() => updateDoc(doc(db, 'projects', id), { revisionNote: txt, updatedAt: Date.now() }), 'تم حفظ التعديلات المطلوبة').then(ok => { if (ok && txt && pj && pj.assignee) notifyUser(pj.assignee, 'تعديلات', '«' + (pj.name || '') + '»' + (pj.client ? ' · ' + pj.client : '') + ': ' + txt.slice(0, 100), 'rev-' + id); });
       render(); break;
     }
     case 'pay': S.confirmPay = id; render(); break;
@@ -574,7 +574,7 @@ document.addEventListener('change', e => {
       upd.doneAt = sub || Date.now();
     } else upd.doneAt = 0;
     if (val === 'review') upd.submittedAt = Date.now();
-    run(() => updateDoc(doc(db, 'projects', id), upd), val === 'revision' ? 'اكتب التعديلات المطلوبة للموظف' : 'تم تحديث الحالة').then(ok => { if (ok && val === 'revision' && cur && cur.assignee) notifyUser(cur.assignee, 'تعديلات مطلوبة', cur.name || '', 'rev-' + id); });
+    run(() => updateDoc(doc(db, 'projects', id), upd), val === 'revision' ? 'اكتب التعديلات المطلوبة للموظف' : 'تم تحديث الحالة');
   }
 });
 document.addEventListener('input', e => { const el = e.target; if (el.dataset && el.dataset.act === 'draft') S.drafts[el.dataset.id] = el.value; if (el.dataset && el.dataset.act === 'rdraft') S.drafts['r' + el.dataset.id] = el.value; });
