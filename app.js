@@ -18,7 +18,7 @@ const PALETTE_NAMES = ['أزرق', 'أخضر', 'برتقالي', 'بنفسجي',
 const S = {
   uid: null, manager: false, me: null, projects: [], staff: [], pLoaded: false, sLoaded: false,
   tab: 'projects', fStaff: 'all', fStatus: 'active', editing: null, confirmDel: null, confirmStaff: null, confirmPay: null, revEdit: {}, clients: [], editingClient: null, confirmClient: null, collapsed: {}, colorPick: null,
-  noteEdit: {}, drafts: {}, pending: false, subs: []
+  noteEdit: {}, drafts: {}, pending: false, subs: [], fin: {}
 };
 
 const configured = firebaseConfig.apiKey && firebaseConfig.apiKey !== 'PASTE_HERE';
@@ -104,6 +104,8 @@ function dueInfo(p) {
 const fmt = n => (Math.round(n * 1000) / 1000).toLocaleString('en-US', { maximumFractionDigits: 3 });
 const lyd = n => fmt(n) + ' د.ل';
 const tms = v => (v && typeof v.toMillis === 'function') ? v.toMillis() : (Number(v) || 0);
+const valOf = p => { const f = S.fin[p.id]; return f && Number(f.value) > 0 ? Number(f.value) : 0; };
+const pctOf = p => { const f = S.fin[p.id]; return f ? Number(f.pct) || 0 : 0; };
 const feeOf = p => Number(p.fee) > 0 ? Number(p.fee) : 0;
 const owed = list => list.filter(p => p.status === 'done' && !p.paid).reduce((s, p) => s + feeOf(p), 0);
 const received = list => list.filter(p => p.paid).reduce((s, p) => s + feeOf(p), 0);
@@ -156,6 +158,7 @@ function card(p, mode) {
     h += `<div class="dur">مدة الإنجاز: <b>${days === 0 ? 'في نفس اليوم' : dayWord(days)}</b> <span>(من ${c.getDate()} ${MONTHS[c.getMonth()]} إلى ${e.getDate()} ${MONTHS[e.getMonth()]})</span></div>`;
   }
   if (feeOf(p)) h += `<div class="fee"><span>${mode === 'm' ? 'الأتعاب' : 'أتعابك'}</span><b>${lyd(feeOf(p))}</b><i class="pd ${p.paid ? 'yes' : 'no'}">${p.paid ? 'مسددة' : 'غير مسددة'}</i></div>`;
+  if (mode === 'm' && valOf(p)) h += `<div class="fee fin"><span>قيمة المشروع</span><b>${lyd(valOf(p))}</b><i class="pd">الموظف ${fmt(pctOf(p))}% · المكتب ${lyd(valOf(p) - feeOf(p))}</i></div>`;
   if (st === 'revision') {
     if (mode === 'm' && S.revEdit[p.id]) {
       const rv = S.drafts['r' + p.id] != null ? S.drafts['r' + p.id] : (p.revisionNote || '');
@@ -278,7 +281,12 @@ function figs(f) {
 function renderAccounts() {
   if (S.tab !== 'accounts') return;
   const P = S.projects, all = calcFees(P);
-  let h = `<div class="panel acc-total"><h2>إجمالي المكتب</h2>${figs(all)}<p class="muted fsub">${all.n} مشروع له أتعاب</p></div>`;
+  const withV = P.filter(valOf), vTot = withV.reduce((a, x) => a + valOf(x), 0), fTot = withV.reduce((a, x) => a + feeOf(x), 0);
+  const doneV = withV.filter(x => x.status === 'done'), vDone = doneV.reduce((a, x) => a + valOf(x), 0), fDone = doneV.reduce((a, x) => a + feeOf(x), 0);
+  let h = withV.length ? `<div class="panel acc-total"><h2>إيراد المكتب</h2><div class="figs"><div class="fig"><span>قيمة المشاريع</span><b>${lyd(vTot)}</b></div>` +
+    `<div class="fig"><span>أتعاب الموظفين</span><b>${lyd(fTot)}</b></div><div class="fig rem"><span>إيراد المكتب</span><b>${lyd(vTot - fTot)}</b></div></div>` +
+    `<p class="muted fsub">من المشاريع المكتملة: إيراد المكتب <b>${lyd(vDone - fDone)}</b> من قيمة ${lyd(vDone)} · ${withV.length} مشروع له قيمة</p></div>` : '';
+  h += `<div class="panel acc-total"><h2>إجمالي المكتب</h2>${figs(all)}<p class="muted fsub">${all.n} مشروع له أتعاب</p></div>`;
   S.staff.forEach(s => {
     const mine = P.filter(p => p.assignee === s.id), f = calcFees(mine);
     h += `<div class="panel acc"><div class="acc-h"><span class="av" style="background:${colorOf(s.id)};color:#fff">${esc((s.name || '?').trim().charAt(0))}</span>` +
@@ -331,7 +339,12 @@ function openForm(p) {
   $('fDue').value = p ? p.due || '' : '';
   $('fPrio').value = p && p.priority === 'urgent' ? 'urgent' : 'normal';
   $('fLink').value = p ? p.link || '' : '';
-  $('fFee').value = p && p.fee ? p.fee : '';
+  const fn = p ? S.fin[p.id] : null;
+  $('fValue').value = fn && fn.value ? fn.value : '';
+  $('fPct').value = fn && fn.pct ? fn.pct : (!p && S.lastPct ? S.lastPct : '');
+  $('fLegacy').hidden = !(p && feeOf(p) && !valOf(p));
+  $('fLegacy').textContent = p && feeOf(p) && !valOf(p) ? 'هذا المشروع له أتعاب قديمة ' + lyd(feeOf(p)) + '. اترك القيمة فارغة لتبقى كما هي، أو اكتب القيمة والنسبة لتحسبها من جديد.' : '';
+  finPrev();
   $('fNotes').value = p ? p.notes || '' : '';
   $('projForm').hidden = false;
   $('projForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -379,7 +392,7 @@ document.addEventListener('focusout', () => { if (S.pending) { S.pending = false
 function stopSubs() { S.subs.forEach(u => { try { u(); } catch (e) { } }); S.subs = []; }
 function resetState() {
   stopSubs();
-  Object.assign(S, { uid: null, manager: false, me: null, projects: [], staff: [], pLoaded: false, sLoaded: false, tab: 'projects', fStaff: 'all', fStatus: 'active', editing: null, confirmDel: null, confirmStaff: null, confirmPay: null, revEdit: {}, clients: [], editingClient: null, confirmClient: null, collapsed: {}, colorPick: null, noteEdit: {}, drafts: {} });
+  Object.assign(S, { uid: null, manager: false, me: null, projects: [], staff: [], pLoaded: false, sLoaded: false, tab: 'projects', fStaff: 'all', fStatus: 'active', editing: null, confirmDel: null, confirmStaff: null, confirmPay: null, revEdit: {}, clients: [], editingClient: null, confirmClient: null, collapsed: {}, colorPick: null, noteEdit: {}, drafts: {}, fin: {} });
   closeForm();
 }
 function startApp() {
@@ -390,6 +403,9 @@ function startApp() {
   const mapDocs = snap => snap.docs.map(d => ({ id: d.id, ...d.data() }));
   if (S.manager) {
     S.subs.push(onSnapshot(collection(db, 'projects'), snap => { S.projects = mapDocs(snap); S.pLoaded = true; render(); }, onErr));
+    S.subs.push(onSnapshot(collection(db, 'finance'), snap => {
+      S.fin = {}; snap.docs.forEach(d => { S.fin[d.id] = d.data(); }); render();
+    }, e => console.error(e)));
     S.subs.push(onSnapshot(collection(db, 'clients'), snap => {
       S.clients = mapDocs(snap).sort((x, y) => (x.name || '').localeCompare(y.name || '', 'ar')); render();
     }, e => console.error(e)));
@@ -436,7 +452,7 @@ document.addEventListener('click', e => {
     case 'fstatus': S.fStatus = v; render(); break;
     case 'del': S.confirmDel = id; render(); break;
     case 'del-no': S.confirmDel = null; render(); break;
-    case 'del-yes': S.confirmDel = null; run(() => deleteDoc(doc(db, 'projects', id)), 'تم حذف المشروع'); break;
+    case 'del-yes': S.confirmDel = null; run(async () => { await deleteDoc(doc(db, 'projects', id)); await deleteDoc(doc(db, 'finance', id)).catch(() => { }); }, 'تم حذف المشروع'); break;
     case 'rev-edit': S.revEdit[id] = true; S.drafts['r' + id] = (proj && proj.revisionNote) || ''; render(); setTimeout(() => { const t = $('r-' + id); if (t) t.focus(); }, 0); break;
     case 'rev-cancel': delete S.revEdit[id]; delete S.drafts['r' + id]; render(); break;
     case 'rev-save': {
@@ -556,16 +572,35 @@ $('projForm').addEventListener('submit', e => {
   if (link && !/^https:\/\//.test(link)) { toast('الرابط لازم يبدأ بـ https://', true); return; }
   const data = {
     name, client: clientName, clientId: clientSel, clientNotes: clientNotes, type: $('fType').value, assignee: $('fAssignee').value,
-    due: $('fDue').value, priority: $('fPrio').value, link, fee: Math.max(0, parseFloat($('fFee').value) || 0), notes: $('fNotes').value.trim(), updatedAt: Date.now()
+    due: $('fDue').value, priority: $('fPrio').value, link, notes: $('fNotes').value.trim(), updatedAt: Date.now()
   };
-  const editing = S.editing, btn = $('btnSave'); btn.disabled = true;
+  const editing = S.editing, btn = $('btnSave');
+  const value = Math.max(0, parseFloat($('fValue').value) || 0), pct = Math.min(100, Math.max(0, parseFloat($('fPct').value) || 0));
+  if (value > 0 && !pct) { toast('اكتب نسبة الموظف من القيمة', true); $('fPct').focus(); return; }
+  const old = editing !== 'new' ? S.projects.find(x => x.id === editing) : null;
+  if (value > 0) data.fee = Math.round(value * pct * 10) / 1000;
+  else data.fee = old && !S.fin[old.id] ? feeOf(old) : 0;
+  if (pct) { S.lastPct = pct; try { localStorage.setItem('lastPct', String(pct)); } catch (x) { } }
+  btn.disabled = true;
+  const saveFin = async id => {
+    if (value > 0) await setDoc(doc(db, 'finance', id), { value, pct });
+    else if (S.fin[id]) await deleteDoc(doc(db, 'finance', id));
+  };
   const job = editing === 'new'
-    ? () => addDoc(collection(db, 'projects'), { ...data, status: 'new', paid: false, createdAt: Date.now() })
-    : () => updateDoc(doc(db, 'projects', editing), data);
+    ? async () => { const r = await addDoc(collection(db, 'projects'), { ...data, status: 'new', paid: false, createdAt: Date.now() }); await saveFin(r.id); }
+    : async () => { await updateDoc(doc(db, 'projects', editing), data); await saveFin(editing); };
   run(job, editing === 'new' ? 'تمت إضافة المشروع' : 'تم حفظ التعديل').then(ok => { btn.disabled = false; if (ok) closeForm(); });
 });
 
 $('fClientSel').addEventListener('change', fillClients);
+function finPrev() {
+  const v = Math.max(0, parseFloat($('fValue').value) || 0), pc = Math.min(100, Math.max(0, parseFloat($('fPct').value) || 0));
+  const fee = Math.round(v * pc * 10) / 1000;
+  $('finPrev').innerHTML = v && pc ? `أتعاب الموظف: <b>${lyd(fee)}</b> · إيراد المكتب: <b>${lyd(v - fee)}</b>` : '';
+}
+$('fValue').addEventListener('input', finPrev);
+$('fPct').addEventListener('input', finPrev);
+try { S.lastPct = parseFloat(localStorage.getItem('lastPct')) || 0; } catch (x) { }
 $('clientForm').addEventListener('submit', async e => {
   e.preventDefault();
   const name = $('cName').value.trim(), notes = $('cNotes').value.trim(); if (!name) return;

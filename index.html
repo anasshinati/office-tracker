@@ -105,7 +105,10 @@
             <div class="fld"><label for="fDue">موعد التسليم</label><input id="fDue" type="date"></div>
             <div class="fld"><label for="fPrio">الأولوية</label>
               <select id="fPrio"><option value="normal">عادية</option><option value="urgent">مستعجلة</option></select></div>
-            <div class="fld"><label for="fFee">أتعاب الموظف (دينار ليبي)</label><input id="fFee" type="number" inputmode="decimal" min="0" step="any" placeholder="مثال: 350"></div>
+            <div class="fld"><label for="fValue">قيمة المشروع كاملة (دينار ليبي)</label><input id="fValue" type="number" inputmode="decimal" min="0" step="any" placeholder="مثال: 1000"></div>
+            <div class="fld"><label for="fPct">نسبة الموظف من القيمة (%)</label><input id="fPct" type="number" inputmode="decimal" min="0" max="100" step="any" placeholder="مثال: 35"></div>
+            <div class="full fin-prev" id="finPrev" aria-live="polite"></div>
+            <p class="full muted" id="fLegacy" hidden style="margin:0"></p>
             <div class="fld"><label for="fLink">رابط الملفات (اختياري)</label><input id="fLink" type="url" inputmode="url" dir="ltr" placeholder="https://drive.google.com/..."></div>
             <div class="fld full"><label for="fNotes">تفاصيل المطلوب</label><textarea id="fNotes" maxlength="2000" placeholder="عدد الصور، الزوايا، الدقة، ملاحظات العميل…"></textarea></div>
           </div>

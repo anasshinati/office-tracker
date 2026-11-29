@@ -30,6 +30,11 @@ service cloud.firestore {
       allow read, write: if isManager();
     }
 
+    // قيمة المشروع ونسبة الموظف: للمدير فقط (الموظف يرى أتعابه فقط داخل المشروع)
+    match /finance/{projectId} {
+      allow read, write: if isManager();
+    }
+
     match /projects/{projectId} {
       allow read: if isManager() || (isStaff() && resource.data.assignee == request.auth.uid);
       allow create, delete: if isManager();
