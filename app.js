@@ -389,16 +389,19 @@ async function enablePush() {
 async function notifyUser(uid, title, body, tag) {
   try {
     const snap = await getDoc(doc(db, 'push', uid));
-    if (!snap.exists()) return;
+    if (!snap.exists()) { if (S.manager) toast('الإشعار لم يُرسل: الموظف لم يفعّل الإشعارات على جهازه.', true); return; }
     const subObj = JSON.parse(snap.data().sub);
     // لا ترسل إشعاراً لنفس الجهاز اللي تعمل منه الآن
-    try { const reg = await navigator.serviceWorker.ready, mine = await reg.pushManager.getSubscription(); if (mine && mine.endpoint === subObj.endpoint) return; } catch (e) { }
+    try { const reg = await navigator.serviceWorker.ready, mine = await reg.pushManager.getSubscription(); if (mine && mine.endpoint === subObj.endpoint) { if (S.manager) toast('الإشعار لم يُرسل: جهاز الموظف هو نفس جهازك.', true); return; } } catch (e) { }
     const token = await auth.currentUser.getIdToken();
     const r = await fetch('push.php', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ token, subscription: subObj, title, body, tag }) });
     const j = await r.json().catch(() => ({}));
-    if (!j.ok) { console.error(j); if (j.gone) deleteDoc(doc(db, 'push', uid)).catch(() => { }); }
-  } catch (e) { console.error(e); }
+    if (!j.ok) {
+      console.error(j); if (j.gone) deleteDoc(doc(db, 'push', uid)).catch(() => { });
+      if (S.manager) toast('تعذر إرسال الإشعار (' + (j.gone ? 'جهاز الموظف لم يعد مسجلاً، يفعّل الإشعارات من جديد' : (j.error || j.status || r.status)) + ')', true);
+    }
+  } catch (e) { console.error(e); if (S.manager) toast('تعذر إرسال الإشعار: ' + (e.message || e), true); }
 }
 const notifyAssignee = (uid, name, due) => notifyUser(uid, 'مشروع جديد', name + (due ? ' · التسليم ' + due : ''), 'new-' + name);
 
