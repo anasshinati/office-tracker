@@ -522,7 +522,7 @@ document.addEventListener('click', e => {
       const txt = (S.drafts['r' + id] || '').trim();
       delete S.revEdit[id]; delete S.drafts['r' + id];
       const pj = S.projects.find(x => x.id === id);
-      run(() => updateDoc(doc(db, 'projects', id), { revisionNote: txt, updatedAt: Date.now() }), 'تم حفظ التعديلات المطلوبة').then(ok => { if (ok && txt && pj && pj.assignee) notifyUser(pj.assignee, 'تعديلات', '«' + (pj.name || '') + '»' + (pj.client ? ' · ' + pj.client : '') + ': ' + txt.slice(0, 100), 'rev-' + id); });
+      run(() => updateDoc(doc(db, 'projects', id), { revisionNote: txt, updatedAt: Date.now() }), 'تم حفظ التعديلات المطلوبة').then(ok => { if (ok && txt && pj && pj.assignee) notifyUser(pj.assignee, 'تعديل مشروع: ' + (pj.name || '') + (pj.client ? ' · ' + pj.client : ''), txt.slice(0, 140), 'rev-' + id); });
       render(); break;
     }
     case 'pay': S.confirmPay = id; render(); break;
