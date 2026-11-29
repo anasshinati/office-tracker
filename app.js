@@ -360,7 +360,7 @@ const isStandalone = () => window.matchMedia('(display-mode: standalone)').match
 const urlB64 = b => { const p = '='.repeat((4 - b.length % 4) % 4), r = atob((b + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(r, c => c.charCodeAt(0)); };
 async function savePushSub(sub) { await setDoc(doc(db, 'push', S.uid), { sub: JSON.stringify(sub), updatedAt: Date.now() }); }
 async function paintPush() {
-  const box = $('pushBox'); if (!box || S.manager) return;
+  const box = $('pushBox'); if (!box) return;
   if (!pushSupported()) {
     box.hidden = !isIOS; box.className = 'pushbox';
     box.innerHTML = isIOS ? '<span class="grow">لتصلك إشعارات المشاريع على الآيفون: افتح الموقع في Safari، اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية»، وافتح التطبيق من الشاشة الرئيسية.</span>' : '';
@@ -375,7 +375,7 @@ async function paintPush() {
     }
   } catch (e) { console.error(e); }
   box.hidden = false; box.className = 'pushbox';
-  box.innerHTML = '<span class="grow">فعّل الإشعارات لتصلك رسالة على جوالك عند إضافة مشروع جديد لك.</span><button class="btn small primary" data-act="push-on" type="button">تفعيل الإشعارات</button>';
+  box.innerHTML = '<span class="grow">' + (S.manager ? 'فعّل الإشعارات لتصلك رسالة عند إرسال موظف مشروعاً للمراجعة.' : 'فعّل الإشعارات لتصلك رسالة على جوالك عند إضافة مشروع جديد لك أو طلب تعديلات.') + '</span><button class="btn small primary" data-act="push-on" type="button">تفعيل الإشعارات</button>';
 }
 async function enablePush() {
   try {
@@ -386,18 +386,18 @@ async function enablePush() {
     await savePushSub(sub); toast('تم تفعيل الإشعارات'); paintPush();
   } catch (e) { console.error(e); toast('تعذر تفعيل الإشعارات على هذا الجهاز', true); }
 }
-async function notifyAssignee(uid, name, due) {
+async function notifyUser(uid, title, body, tag) {
   try {
     const snap = await getDoc(doc(db, 'push', uid));
-    if (!snap.exists()) { toast('تم الحفظ. الموظف لم يفعّل الإشعارات بعد.'); return; }
+    if (!snap.exists()) return;
     const token = await auth.currentUser.getIdToken();
     const r = await fetch('push.php', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token, subscription: JSON.parse(snap.data().sub), title: 'مشروع جديد', body: name + (due ? ' · التسليم ' + due : '') }) });
+      body: JSON.stringify({ token, subscription: JSON.parse(snap.data().sub), title, body, tag }) });
     const j = await r.json().catch(() => ({}));
-    if (j.ok) toast('أُرسل إشعار للموظف');
-    else { console.error(j); if (j.gone) deleteDoc(doc(db, 'push', uid)).catch(() => { }); toast('تم الحفظ، لكن تعذر إرسال الإشعار للموظف.', true); }
-  } catch (e) { console.error(e); toast('تم الحفظ، لكن تعذر إرسال الإشعار للموظف.', true); }
+    if (!j.ok) { console.error(j); if (j.gone) deleteDoc(doc(db, 'push', uid)).catch(() => { }); }
+  } catch (e) { console.error(e); }
 }
+const notifyAssignee = (uid, name, due) => notifyUser(uid, 'مشروع جديد', name + (due ? ' · التسليم ' + due : ''), 'new-' + name);
 
 // ---------- employee ----------
 function renderEmployee() {
@@ -450,6 +450,7 @@ function startApp() {
   const mapDocs = snap => snap.docs.map(d => ({ id: d.id, ...d.data() }));
   if (S.manager) {
     S.subs.push(onSnapshot(collection(db, 'projects'), snap => { S.projects = mapDocs(snap); S.pLoaded = true; render(); }, onErr));
+    paintPush();
     S.subs.push(onSnapshot(collection(db, 'finance'), snap => {
       S.fin = {}; snap.docs.forEach(d => { S.fin[d.id] = d.data(); }); render();
     }, e => console.error(e)));
@@ -472,6 +473,7 @@ async function bootstrap(user) {
   try {
     const adm = await getDoc(doc(db, 'config', 'admin'));
     if (!adm.exists()) { $('sEmail').value = user.email && !user.email.endsWith(FAKE_DOMAIN) ? user.email : ''; show('setup'); return; }
+    S.adminUid = adm.data().uid;
     if (adm.data().uid === user.uid) { S.manager = true; startApp(); return; }
     const me = await getDoc(doc(db, 'users', user.uid));
     if (me.exists()) { S.manager = false; S.me = me.data(); startApp(); return; }
@@ -506,7 +508,8 @@ document.addEventListener('click', e => {
     case 'rev-save': {
       const txt = (S.drafts['r' + id] || '').trim();
       delete S.revEdit[id]; delete S.drafts['r' + id];
-      run(() => updateDoc(doc(db, 'projects', id), { revisionNote: txt, updatedAt: Date.now() }), 'تم حفظ التعديلات المطلوبة');
+      const pj = S.projects.find(x => x.id === id);
+      run(() => updateDoc(doc(db, 'projects', id), { revisionNote: txt, updatedAt: Date.now() }), 'تم حفظ التعديلات المطلوبة').then(ok => { if (ok && txt && pj && pj.assignee) notifyUser(pj.assignee, 'تعديلات مطلوبة: ' + (pj.name || ''), txt.slice(0, 120), 'rev-' + id); });
       render(); break;
     }
     case 'pay': S.confirmPay = id; render(); break;
@@ -532,7 +535,7 @@ document.addEventListener('click', e => {
       break;
     }
     case 'staff-yes': S.confirmStaff = null; run(() => deleteDoc(doc(db, 'users', id)), 'تمت إزالة الموظف'); break;
-    case 'next': run(() => updateDoc(doc(db, 'projects', id), el.dataset.to === 'review' ? { status: 'review', submittedAt: serverTimestamp(), updatedAt: Date.now() } : { status: el.dataset.to, updatedAt: Date.now() }), el.dataset.to === 'review' ? 'أُرسل للمراجعة' : 'تم تحديث الحالة'); break;
+    case 'next': run(() => updateDoc(doc(db, 'projects', id), el.dataset.to === 'review' ? { status: 'review', submittedAt: serverTimestamp(), updatedAt: Date.now() } : { status: el.dataset.to, updatedAt: Date.now() }), el.dataset.to === 'review' ? 'أُرسل للمراجعة' : 'تم تحديث الحالة').then(ok => { if (ok && el.dataset.to === 'review' && S.adminUid && proj) notifyUser(S.adminUid, 'مشروع جاهز للمراجعة', ((S.me && S.me.name) || 'موظف') + ': ' + (proj.name || ''), 'review-' + id); }); break;
     case 'note-edit': S.noteEdit[id] = true; S.drafts[id] = (proj && proj.progress) || ''; render(); setTimeout(() => { const t = $('n-' + id); if (t) t.focus(); }, 0); break;
     case 'note-cancel': delete S.noteEdit[id]; delete S.drafts[id]; render(); break;
     case 'note-save': {
@@ -559,7 +562,7 @@ document.addEventListener('change', e => {
       upd.doneAt = sub || Date.now();
     } else upd.doneAt = 0;
     if (val === 'review') upd.submittedAt = Date.now();
-    run(() => updateDoc(doc(db, 'projects', id), upd), val === 'revision' ? 'اكتب التعديلات المطلوبة للموظف' : 'تم تحديث الحالة');
+    run(() => updateDoc(doc(db, 'projects', id), upd), val === 'revision' ? 'اكتب التعديلات المطلوبة للموظف' : 'تم تحديث الحالة').then(ok => { if (ok && val === 'revision' && cur && cur.assignee) notifyUser(cur.assignee, 'تعديلات مطلوبة', cur.name || '', 'rev-' + id); });
   }
 });
 document.addEventListener('input', e => { const el = e.target; if (el.dataset && el.dataset.act === 'draft') S.drafts[el.dataset.id] = el.value; if (el.dataset && el.dataset.act === 'rdraft') S.drafts['r' + el.dataset.id] = el.value; });

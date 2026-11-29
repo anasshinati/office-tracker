@@ -14,12 +14,15 @@ if (!is_array($in) || empty($in['token']) || empty($in['subscription'])) out(400
 
 $uid = verify_firebase_token($in['token'], PUSH_PROJECT_ID, google_certs(sys_get_temp_dir() . '/aca-google-certs.json'));
 if (!$uid) out(401, ['ok' => false, 'error' => 'auth']);
-if (PUSH_MANAGER_UID !== '' && $uid !== PUSH_MANAGER_UID) out(403, ['ok' => false, 'error' => 'forbidden']);
+$isManager = (PUSH_MANAGER_UID === '' || $uid === PUSH_MANAGER_UID);
 
 function cut($t, $n) { return function_exists('mb_substr') ? mb_substr($t, 0, $n, 'UTF-8') : substr($t, 0, $n * 2); }
 $title = cut((string)($in['title'] ?? 'مشروع جديد'), 80);
 $body = cut((string)($in['body'] ?? ''), 160);
-$payload = json_encode(['title' => $title, 'body' => $body, 'url' => './'], JSON_UNESCAPED_UNICODE);
+// غير المدير (الموظف) يرسل للمدير فقط إشعار «جاهز للمراجعة» بنص ثابت
+if (!$isManager) $title = 'مشروع جاهز للمراجعة';
+$tag = preg_replace('/[^\p{L}\p{N}_-]/u', '', cut((string)($in['tag'] ?? 'aca'), 60)) ?: 'aca';
+$payload = json_encode(['title' => $title, 'body' => $body, 'tag' => $tag, 'url' => './'], JSON_UNESCAPED_UNICODE);
 try {
     $r = webpush_send($in['subscription'], $payload, PUSH_PRIVATE_PEM, PUSH_PUBLIC_KEY, PUSH_SUBJECT);
 } catch (Exception $e) { out(400, ['ok' => false, 'error' => $e->getMessage()]); }

@@ -35,10 +35,11 @@ service cloud.firestore {
       allow read, write: if isManager();
     }
 
-    // اشتراك الإشعارات: الموظف يكتب اشتراكه فقط، والمدير يقرأه ليرسل له
+    // اشتراك الإشعارات: كل واحد يكتب اشتراكه، والمدير يقرأ الكل، والموظف يقرأ اشتراك المدير فقط
     match /push/{userId} {
-      allow read: if isManager();
-      allow create, update, delete: if isStaff() && request.auth.uid == userId;
+      allow read: if isManager() || (isStaff() && userId == get(adminDoc()).data.uid);
+      allow create, update: if (isManager() || isStaff()) && request.auth.uid == userId;
+      allow delete: if isManager() || (isStaff() && request.auth.uid == userId);
     }
 
     match /projects/{projectId} {
