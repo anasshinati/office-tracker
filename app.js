@@ -390,9 +390,12 @@ async function notifyUser(uid, title, body, tag) {
   try {
     const snap = await getDoc(doc(db, 'push', uid));
     if (!snap.exists()) return;
+    const subObj = JSON.parse(snap.data().sub);
+    // لا ترسل إشعاراً لنفس الجهاز اللي تعمل منه الآن
+    try { const reg = await navigator.serviceWorker.ready, mine = await reg.pushManager.getSubscription(); if (mine && mine.endpoint === subObj.endpoint) return; } catch (e) { }
     const token = await auth.currentUser.getIdToken();
     const r = await fetch('push.php', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token, subscription: JSON.parse(snap.data().sub), title, body, tag }) });
+      body: JSON.stringify({ token, subscription: subObj, title, body, tag }) });
     const j = await r.json().catch(() => ({}));
     if (!j.ok) { console.error(j); if (j.gone) deleteDoc(doc(db, 'push', uid)).catch(() => { }); }
   } catch (e) { console.error(e); }
@@ -489,7 +492,14 @@ document.addEventListener('click', e => {
   const act = el.dataset.act, id = el.dataset.id, v = el.dataset.v;
   const proj = id ? S.projects.find(p => p.id === id) : null;
   switch (act) {
-    case 'logout': signOut(auth).then(() => { resetState(); show('login'); }); break;
+    case 'logout': (async () => {
+      // اربط الإشعارات بالحساب فقط: عند الخروج يُفصل هذا الجهاز عن الحساب
+      try {
+        await deleteDoc(doc(db, 'push', S.uid)).catch(() => { });
+        if (pushSupported()) { const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription(); if (sub) await sub.unsubscribe(); }
+      } catch (e) { console.error(e); }
+      await signOut(auth); resetState(); show('login');
+    })(); break;
     case 'theme': toggleTheme(); break;
     case 'tab': S.tab = el.dataset.tab; render(); break;
     case 'color-pick': S.colorPick = S.colorPick === id ? null : id; render(); break;
