@@ -16,8 +16,9 @@ $uid = verify_firebase_token($in['token'], PUSH_PROJECT_ID, google_certs(sys_get
 if (!$uid) out(401, ['ok' => false, 'error' => 'auth']);
 if (PUSH_MANAGER_UID !== '' && $uid !== PUSH_MANAGER_UID) out(403, ['ok' => false, 'error' => 'forbidden']);
 
-$title = mb_substr((string)($in['title'] ?? 'مشروع جديد'), 0, 80);
-$body = mb_substr((string)($in['body'] ?? ''), 0, 160);
+function cut($t, $n) { return function_exists('mb_substr') ? mb_substr($t, 0, $n, 'UTF-8') : substr($t, 0, $n * 2); }
+$title = cut((string)($in['title'] ?? 'مشروع جديد'), 80);
+$body = cut((string)($in['body'] ?? ''), 160);
 $payload = json_encode(['title' => $title, 'body' => $body, 'url' => './'], JSON_UNESCAPED_UNICODE);
 try {
     $r = webpush_send($in['subscription'], $payload, PUSH_PRIVATE_PEM, PUSH_PUBLIC_KEY, PUSH_SUBJECT);
