@@ -1,0 +1,19 @@
+# تحويل كل الزيارات إلى HTTPS
+RewriteEngine On
+RewriteCond %{HTTPS} off
+RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+AddType application/manifest+json .webmanifest
+AddType font/woff2 .woff2
+AddType text/javascript .js
+
+# الملفات الأساسية تتحدث دائماً (حتى تظهر التعديلات الجديدة بسرعة)
+<FilesMatch "\.(html|js|css|webmanifest)$">
+  Header set Cache-Control "no-cache"
+</FilesMatch>
+
+# منع الوصول لمجلد git وملفات الإعداد
+RedirectMatch 404 /\.git
+<FilesMatch "\.(md|rules)$">
+  Require all denied
+</FilesMatch>
