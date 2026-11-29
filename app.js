@@ -375,7 +375,7 @@ async function paintPush() {
     }
   } catch (e) { console.error(e); }
   box.hidden = false; box.className = 'pushbox';
-  box.innerHTML = '<span class="grow">' + (S.manager ? 'فعّل الإشعارات لتصلك رسالة عند إرسال موظف مشروعاً للمراجعة.' : 'فعّل الإشعارات لتصلك رسالة على جوالك عند إضافة مشروع جديد لك أو طلب تعديلات.') + '</span><button class="btn small primary" data-act="push-on" type="button">تفعيل الإشعارات</button>';
+  box.innerHTML = '<span class="grow">' + (S.manager ? 'فعّل الإشعارات لتصلك رسالة عند بدء موظف العمل أو إرساله مشروعاً للمراجعة.' : 'فعّل الإشعارات لتصلك رسالة على جوالك عند إضافة مشروع جديد لك أو طلب تعديلات.') + '</span><button class="btn small primary" data-act="push-on" type="button">تفعيل الإشعارات</button>';
 }
 async function enablePush() {
   try {
@@ -545,7 +545,9 @@ document.addEventListener('click', e => {
       break;
     }
     case 'staff-yes': S.confirmStaff = null; run(() => deleteDoc(doc(db, 'users', id)), 'تمت إزالة الموظف'); break;
-    case 'next': run(() => updateDoc(doc(db, 'projects', id), el.dataset.to === 'review' ? { status: 'review', submittedAt: serverTimestamp(), updatedAt: Date.now() } : { status: el.dataset.to, updatedAt: Date.now() }), el.dataset.to === 'review' ? 'أُرسل للمراجعة' : 'تم تحديث الحالة').then(ok => { if (ok && el.dataset.to === 'review' && S.adminUid && proj) notifyUser(S.adminUid, 'مشروع جاهز للمراجعة', ((S.me && S.me.name) || 'موظف') + ': ' + (proj.name || ''), 'review-' + id); }); break;
+    case 'next': run(() => updateDoc(doc(db, 'projects', id), el.dataset.to === 'review' ? { status: 'review', submittedAt: serverTimestamp(), updatedAt: Date.now() } : { status: el.dataset.to, updatedAt: Date.now() }), el.dataset.to === 'review' ? 'أُرسل للمراجعة' : 'تم تحديث الحالة').then(ok => { if (!ok || !S.adminUid || !proj) return; const who = (S.me && S.me.name) || 'موظف', to = el.dataset.to;
+      if (to === 'review') notifyUser(S.adminUid, 'مشروع جاهز للمراجعة', who + ': ' + (proj.name || ''), 'review-' + id);
+      else if (to === 'doing' && proj.status === 'new') notifyUser(S.adminUid, 'بدأ العمل على مشروع', who + ': ' + (proj.name || ''), 'start-' + id); }); break;
     case 'note-edit': S.noteEdit[id] = true; S.drafts[id] = (proj && proj.progress) || ''; render(); setTimeout(() => { const t = $('n-' + id); if (t) t.focus(); }, 0); break;
     case 'note-cancel': delete S.noteEdit[id]; delete S.drafts[id]; render(); break;
     case 'note-save': {
