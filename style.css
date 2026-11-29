@@ -232,3 +232,7 @@ div.rev textarea{color:var(--ink)}
 .fee.fin{flex-wrap:wrap}
 .fin-prev{background:var(--field);border-radius:10px;padding:8px 12px;font-size:.92rem;min-height:1.4em}
 .fin-prev:empty{display:none}
+
+.pushbox{background:var(--field);border-radius:12px;padding:10px 12px;margin-bottom:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:.92rem}
+.pushbox .grow{flex:1;min-width:180px}
+.pushbox.ok{font-size:.85rem;color:var(--muted)}

@@ -35,6 +35,12 @@ service cloud.firestore {
       allow read, write: if isManager();
     }
 
+    // اشتراك الإشعارات: الموظف يكتب اشتراكه فقط، والمدير يقرأه ليرسل له
+    match /push/{userId} {
+      allow read: if isManager();
+      allow create, update, delete: if isStaff() && request.auth.uid == userId;
+    }
+
     match /projects/{projectId} {
       allow read: if isManager() || (isStaff() && resource.data.assignee == request.auth.uid);
       allow create, delete: if isManager();

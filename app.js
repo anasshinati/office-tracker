@@ -21,6 +21,7 @@ const S = {
   noteEdit: {}, drafts: {}, pending: false, subs: [], fin: {}
 };
 
+const VAPID_PUBLIC = 'BHssSfFubIzJ3TxQElM-Z5lYClZGivvqJ9hgonsiob98uKWJc3ZNWFEorS-ofHXq0opuPOrt4w60rOhj_M8d3wQ';
 const configured = firebaseConfig.apiKey && firebaseConfig.apiKey !== 'PASTE_HERE';
 let app, auth, db;
 if (configured) {
@@ -352,6 +353,52 @@ function openForm(p) {
 }
 function closeForm() { S.editing = null; $('projForm').hidden = true; }
 
+// ---------- push notifications ----------
+const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const urlB64 = b => { const p = '='.repeat((4 - b.length % 4) % 4), r = atob((b + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(r, c => c.charCodeAt(0)); };
+async function savePushSub(sub) { await setDoc(doc(db, 'push', S.uid), { sub: JSON.stringify(sub), updatedAt: Date.now() }); }
+async function paintPush() {
+  const box = $('pushBox'); if (!box || S.manager) return;
+  if (!pushSupported()) {
+    box.hidden = !isIOS; box.className = 'pushbox';
+    box.innerHTML = isIOS ? '<span class="grow">لتصلك إشعارات المشاريع على الآيفون: افتح الموقع في Safari، اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية»، وافتح التطبيق من الشاشة الرئيسية.</span>' : '';
+    return;
+  }
+  if (Notification.permission === 'denied') { box.hidden = false; box.className = 'pushbox'; box.innerHTML = '<span class="grow">الإشعارات محظورة لهذا الموقع. فعّلها من إعدادات المتصفح أو الجوال.</span>'; return; }
+  try {
+    const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
+    if (Notification.permission === 'granted' && sub) {
+      savePushSub(sub).catch(() => { });
+      box.hidden = false; box.className = 'pushbox ok'; box.innerHTML = '<span class="grow">الإشعارات مفعّلة على هذا الجهاز ✓</span>'; return;
+    }
+  } catch (e) { console.error(e); }
+  box.hidden = false; box.className = 'pushbox';
+  box.innerHTML = '<span class="grow">فعّل الإشعارات لتصلك رسالة على جوالك عند إضافة مشروع جديد لك.</span><button class="btn small primary" data-act="push-on" type="button">تفعيل الإشعارات</button>';
+}
+async function enablePush() {
+  try {
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') { toast('لم يتم السماح بالإشعارات', true); paintPush(); return; }
+    const reg = await navigator.serviceWorker.ready;
+    const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64(VAPID_PUBLIC) });
+    await savePushSub(sub); toast('تم تفعيل الإشعارات'); paintPush();
+  } catch (e) { console.error(e); toast('تعذر تفعيل الإشعارات على هذا الجهاز', true); }
+}
+async function notifyAssignee(uid, name, due) {
+  try {
+    const snap = await getDoc(doc(db, 'push', uid));
+    if (!snap.exists()) { toast('تم الحفظ. الموظف لم يفعّل الإشعارات بعد.'); return; }
+    const token = await auth.currentUser.getIdToken();
+    const r = await fetch('push.php', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token, subscription: JSON.parse(snap.data().sub), title: 'مشروع جديد', body: name + (due ? ' · التسليم ' + due : '') }) });
+    const j = await r.json().catch(() => ({}));
+    if (j.ok) toast('أُرسل إشعار للموظف');
+    else { console.error(j); if (j.gone) deleteDoc(doc(db, 'push', uid)).catch(() => { }); toast('تم الحفظ، لكن تعذر إرسال الإشعار للموظف.', true); }
+  } catch (e) { console.error(e); toast('تم الحفظ، لكن تعذر إرسال الإشعار للموظف.', true); }
+}
+
 // ---------- employee ----------
 function renderEmployee() {
   const mine = S.projects;
@@ -414,6 +461,7 @@ function startApp() {
     }, onErr));
   } else {
     S.staff = [{ id: S.uid, ...S.me }]; S.sLoaded = true;
+    paintPush();
     S.subs.push(onSnapshot(query(collection(db, 'projects'), where('assignee', '==', S.uid)), snap => { S.projects = mapDocs(snap); S.pLoaded = true; render(); }, onErr));
   }
   render();
@@ -463,6 +511,7 @@ document.addEventListener('click', e => {
     }
     case 'pay': S.confirmPay = id; render(); break;
     case 'pay-no': S.confirmPay = null; render(); break;
+    case 'push-on': enablePush(); break;
     case 'pay-yes': S.confirmPay = null; run(() => updateDoc(doc(db, 'projects', id), { paid: true, paidAt: Date.now(), updatedAt: Date.now() }), 'تم تسجيل التسديد'); break;
     case 'unpay': run(() => updateDoc(doc(db, 'projects', id), { paid: false, paidAt: 0, updatedAt: Date.now() }), 'تم إلغاء التسديد'); break;
     case 'client-edit': {
@@ -587,8 +636,8 @@ $('projForm').addEventListener('submit', e => {
     else if (S.fin[id]) await deleteDoc(doc(db, 'finance', id));
   };
   const job = editing === 'new'
-    ? async () => { const r = await addDoc(collection(db, 'projects'), { ...data, status: 'new', paid: false, createdAt: Date.now() }); await saveFin(r.id); }
-    : async () => { await updateDoc(doc(db, 'projects', editing), data); await saveFin(editing); };
+    ? async () => { const r = await addDoc(collection(db, 'projects'), { ...data, status: 'new', paid: false, createdAt: Date.now() }); await saveFin(r.id); if (data.assignee) notifyAssignee(data.assignee, name, data.due); }
+    : async () => { await updateDoc(doc(db, 'projects', editing), data); await saveFin(editing); if (data.assignee && (!old || old.assignee !== data.assignee)) notifyAssignee(data.assignee, name, data.due); };
   run(job, editing === 'new' ? 'تمت إضافة المشروع' : 'تم حفظ التعديل').then(ok => { btn.disabled = false; if (ok) closeForm(); });
 });
 
