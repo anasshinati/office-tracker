@@ -4,7 +4,7 @@ header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 function out($code, $arr) { http_response_code($code); echo json_encode($arr, JSON_UNESCAPED_UNICODE); exit; }
 
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') out(200, ['ok' => true, 'configured' => is_file(__DIR__ . '/push-config.php'), 'php' => PHP_VERSION, 'openssl' => function_exists('openssl_pkey_derive'), 'curl' => function_exists('curl_init')]);
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') out(200, ['ok' => true, 'configured' => is_file(__DIR__ . '/push-config.php'), 'php' => PHP_VERSION, 'openssl' => function_exists('openssl_pkey_derive'), 'curl' => function_exists('curl_init'), 'circles' => true]);
 if (!is_file(__DIR__ . '/push-config.php')) out(500, ['ok' => false, 'error' => 'no-config']);
 require __DIR__ . '/push-config.php';
 require __DIR__ . '/push-lib.php';
