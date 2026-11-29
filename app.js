@@ -386,7 +386,7 @@ async function enablePush() {
     await savePushSub(sub); toast('تم تفعيل الإشعارات'); paintPush();
   } catch (e) { console.error(e); toast('تعذر تفعيل الإشعارات على هذا الجهاز', true); }
 }
-async function notifyUser(uid, title, body, tag) {
+async function notifyUser(uid, title, body, tag, kind) {
   try {
     const snap = await getDoc(doc(db, 'push', uid));
     if (!snap.exists()) { if (S.manager) toast('الإشعار لم يُرسل: الموظف لم يفعّل الإشعارات على جهازه.', true); return; }
@@ -395,7 +395,7 @@ async function notifyUser(uid, title, body, tag) {
     try { const reg = await navigator.serviceWorker.ready, mine = await reg.pushManager.getSubscription(); if (mine && mine.endpoint === subObj.endpoint) { if (S.manager) toast('الإشعار لم يُرسل: جهاز الموظف هو نفس جهازك.', true); return; } } catch (e) { }
     const token = await auth.currentUser.getIdToken();
     const r = await fetch('push.php', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token, subscription: subObj, title, body, tag }) });
+      body: JSON.stringify({ token, subscription: subObj, title, body, tag, kind }) });
     const j = await r.json().catch(() => ({}));
     if (!j.ok) {
       console.error(j); if (j.gone) deleteDoc(doc(db, 'push', uid)).catch(() => { });
@@ -522,7 +522,7 @@ document.addEventListener('click', e => {
       const txt = (S.drafts['r' + id] || '').trim();
       delete S.revEdit[id]; delete S.drafts['r' + id];
       const pj = S.projects.find(x => x.id === id);
-      run(() => updateDoc(doc(db, 'projects', id), { revisionNote: txt, updatedAt: Date.now() }), 'تم حفظ التعديلات المطلوبة').then(ok => { if (ok && txt && pj && pj.assignee) notifyUser(pj.assignee, 'تعديل مشروع: ' + (pj.name || '') + (pj.client ? ' · ' + pj.client : ''), txt.slice(0, 140), 'rev-' + id); });
+      run(() => updateDoc(doc(db, 'projects', id), { revisionNote: txt, updatedAt: Date.now() }), 'تم حفظ التعديلات المطلوبة').then(ok => { if (ok && txt && pj && pj.assignee) notifyUser(pj.assignee, 'تعديل مشروع: ' + (pj.name || '') + (pj.client ? ' · ' + pj.client : ''), txt.slice(0, 140), 'rev-' + id, 'rev'); });
       render(); break;
     }
     case 'pay': S.confirmPay = id; render(); break;
@@ -549,8 +549,8 @@ document.addEventListener('click', e => {
     }
     case 'staff-yes': S.confirmStaff = null; run(() => deleteDoc(doc(db, 'users', id)), 'تمت إزالة الموظف'); break;
     case 'next': run(() => updateDoc(doc(db, 'projects', id), el.dataset.to === 'review' ? { status: 'review', submittedAt: serverTimestamp(), updatedAt: Date.now() } : { status: el.dataset.to, updatedAt: Date.now() }), el.dataset.to === 'review' ? 'أُرسل للمراجعة' : 'تم تحديث الحالة').then(ok => { if (!ok || !S.adminUid || !proj) return; const who = (S.me && S.me.name) || 'موظف', to = el.dataset.to;
-      if (to === 'review') notifyUser(S.adminUid, 'مشروع جاهز للمراجعة', who + ' أرسل «' + (proj.name || '') + '» للمراجعة', 'review-' + id);
-      else if (to === 'doing' && proj.status === 'new') notifyUser(S.adminUid, 'بدأ العمل على مشروع', who + ' بدأ العمل على «' + (proj.name || '') + '»', 'start-' + id); }); break;
+      if (to === 'review') notifyUser(S.adminUid, 'مشروع جاهز للمراجعة', who + ' أرسل «' + (proj.name || '') + '» للمراجعة', 'review-' + id, 'review');
+      else if (to === 'doing' && proj.status === 'new') notifyUser(S.adminUid, 'بدأ العمل على مشروع', who + ' بدأ العمل على «' + (proj.name || '') + '»', 'start-' + id, 'start'); }); break;
     case 'note-edit': S.noteEdit[id] = true; S.drafts[id] = (proj && proj.progress) || ''; render(); setTimeout(() => { const t = $('n-' + id); if (t) t.focus(); }, 0); break;
     case 'note-cancel': delete S.noteEdit[id]; delete S.drafts[id]; render(); break;
     case 'note-save': {

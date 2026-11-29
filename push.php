@@ -17,12 +17,20 @@ if (!$uid) out(401, ['ok' => false, 'error' => 'auth']);
 $isManager = (PUSH_MANAGER_UID === '' || $uid === PUSH_MANAGER_UID);
 
 function cut($t, $n) { return function_exists('mb_substr') ? mb_substr($t, 0, $n, 'UTF-8') : substr($t, 0, $n * 2); }
+$kind = (string)($in['kind'] ?? '');
 $title = cut((string)($in['title'] ?? 'مشروع جديد'), 80);
 $body = cut((string)($in['body'] ?? ''), 160);
-// غير المدير (الموظف) يقدر يرسل عنواناً من القائمة فقط
-if (!$isManager && !in_array($title, ['مشروع جاهز للمراجعة', 'بدأ العمل على مشروع'], true)) $title = 'مشروع جاهز للمراجعة';
+// الموظف يقدر يرسل نوعين فقط (بدأ العمل / جاهز للمراجعة) بعناوين ثابتة
+if (!$isManager) {
+    $kind = $kind === 'start' ? 'start' : 'review';
+    $title = $kind === 'start' ? 'بدأ العمل على مشروع' : 'مشروع جاهز للمراجعة';
+}
+// كل نوع له دائرة ملونة قبل العنوان وبعده، وأيقونة بلون مختلف
+$styles = ['start' => ['🟢', 'icons/n-start.png'], 'rev' => ['🟣', 'icons/n-rev.png'], 'review' => ['🔴', 'icons/n-review.png']];
+$icon = 'icons/icon-192.png';
+if (isset($styles[$kind])) { $title = $styles[$kind][0] . ' ' . $title . ' ' . $styles[$kind][0]; $icon = $styles[$kind][1]; }
 $tag = preg_replace('/[^\p{L}\p{N}_-]/u', '', cut((string)($in['tag'] ?? 'aca'), 60)) ?: 'aca';
-$payload = json_encode(['title' => $title, 'body' => $body, 'tag' => $tag, 'url' => './'], JSON_UNESCAPED_UNICODE);
+$payload = json_encode(['title' => $title, 'body' => $body, 'tag' => $tag, 'icon' => $icon, 'url' => './'], JSON_UNESCAPED_UNICODE);
 try {
     $r = webpush_send($in['subscription'], $payload, PUSH_PRIVATE_PEM, PUSH_PUBLIC_KEY, PUSH_SUBJECT);
 } catch (Exception $e) { out(400, ['ok' => false, 'error' => $e->getMessage()]); }

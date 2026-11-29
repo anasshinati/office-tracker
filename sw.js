@@ -13,7 +13,7 @@ self.addEventListener('fetch', e => {
 self.addEventListener('push', e => {
   let d = {}; try { d = e.data ? e.data.json() : {}; } catch (x) { }
   e.waitUntil(self.registration.showNotification(d.title || 'مشروع جديد', {
-    body: d.body || '', icon: 'icons/icon-192.png', badge: 'icons/favicon-48.png', dir: 'rtl', lang: 'ar', tag: d.tag || 'aca', renotify: true, data: { url: d.url || './' }
+    body: d.body || '', icon: d.icon || 'icons/icon-192.png', badge: 'icons/favicon-48.png', dir: 'rtl', lang: 'ar', tag: d.tag || 'aca', renotify: true, data: { url: d.url || './' }
   }));
 });
 self.addEventListener('notificationclick', e => {
