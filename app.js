@@ -286,7 +286,7 @@ function renderAccounts() {
   let h = withV.length ? `<div class="panel acc-total"><h2>إيراد المكتب</h2><div class="figs"><div class="fig"><span>قيمة المشاريع</span><b>${lyd(vTot)}</b></div>` +
     `<div class="fig"><span>أتعاب الموظفين</span><b>${lyd(fTot)}</b></div><div class="fig rem"><span>إيراد المكتب</span><b>${lyd(vTot - fTot)}</b></div></div>` +
     `<p class="muted fsub">من المشاريع المكتملة: إيراد المكتب <b>${lyd(vDone - fDone)}</b> من قيمة ${lyd(vDone)} · ${withV.length} مشروع له قيمة</p></div>` : '';
-  h += `<div class="panel acc-total"><h2>إجمالي المكتب</h2>${figs(all)}<p class="muted fsub">${all.n} مشروع له أتعاب</p></div>`;
+  h += `<div class="panel acc-total"><h2>أتعاب الموظفين</h2>${figs(all)}<p class="muted fsub">${all.n} مشروع له أتعاب</p></div>`;
   S.staff.forEach(s => {
     const mine = P.filter(p => p.assignee === s.id), f = calcFees(mine);
     h += `<div class="panel acc"><div class="acc-h"><span class="av" style="background:${colorOf(s.id)};color:#fff">${esc((s.name || '?').trim().charAt(0))}</span>` +
