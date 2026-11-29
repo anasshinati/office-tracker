@@ -18,7 +18,7 @@ const PALETTE_NAMES = ['أزرق', 'أخضر', 'برتقالي', 'بنفسجي',
 const S = {
   uid: null, manager: false, me: null, projects: [], staff: [], pLoaded: false, sLoaded: false,
   tab: 'projects', fStaff: 'all', fStatus: 'active', editing: null, confirmDel: null, confirmStaff: null, confirmPay: null, revEdit: {}, clients: [], editingClient: null, confirmClient: null, collapsed: {}, colorPick: null,
-  noteEdit: {}, drafts: {}, pending: false, subs: [], fin: {}
+  noteEdit: {}, drafts: {}, pending: false, subs: [], fin: {}, clOpen: {}
 };
 
 const VAPID_PUBLIC = 'BHssSfFubIzJ3TxQElM-Z5lYClZGivvqJ9hgonsiob98uKWJc3ZNWFEorS-ofHXq0opuPOrt4w60rOhj_M8d3wQ';
@@ -298,18 +298,65 @@ function renderAccounts() {
   if (!S.staff.length && !P.length) h = '<div class="empty"><strong>ما فيه بيانات بعد</strong>أضف موظفين ومشاريع بأتعاب وتظهر هنا الحسابات.</div>';
   $('accounts').innerHTML = h;
 }
+const fdate = ms => { const d = new Date(ms); return d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear(); };
+function clientTotals(list) {
+  const w = list.filter(valOf), value = w.reduce((a, p) => a + valOf(p), 0), emp = w.reduce((a, p) => a + feeOf(p), 0);
+  const dn = w.filter(p => p.status === 'done'), dv = dn.reduce((a, p) => a + valOf(p), 0), de = dn.reduce((a, p) => a + feeOf(p), 0);
+  const delivered = list.filter(p => p.status === 'done'), late = delivered.filter(p => { const d = dueInfo(p); return d && d.lvl === 'late'; }).length;
+  return { value, emp, office: value - emp, dv, dOffice: dv - de, n: list.length, delivered: delivered.length, late, noValue: list.length - w.length };
+}
+function clientProj(p) {
+  const di = dueInfo(p), done = p.status === 'done';
+  const st = STATUS[p.status] || p.status;
+  const staff = S.staff.find(x => x.id === p.assignee);
+  const recv = p.createdAt ? fdate(p.createdAt) : '—';
+  let deliv;
+  if (done) deliv = p.doneAt ? fdate(p.doneAt) : 'مكتمل';
+  else deliv = 'لم يُسلَّم بعد' + (di ? ' (الموعد ' + di.label + ')' : '');
+  let late = '';
+  if (di && (done || di.lvl === 'late')) {
+    const n = Math.abs(di.diff);
+    const txt = done ? (di.lvl === 'late' ? 'سُلّم متأخراً ' + dayWord(Number(di.num)) : di.txt) : (di.diff === 0 ? 'آخر موعد للتسليم اليوم' : 'متأخر حالياً ' + dayWord(n));
+    late = `<span class="lt lt-${di.lvl === 'late' ? 'late' : 'ok'}">${esc(txt)}</span>`;
+  }
+  const v = valOf(p);
+  const money = v
+    ? `<div class="cp-m"><span>التكلفة <b>${lyd(v)}</b></span><span>${esc(staff ? staff.name : 'الموظف')} ${fmt(pctOf(p))}% <b>${lyd(feeOf(p))}</b></span><span>المكتب <b>${lyd(v - feeOf(p))}</b></span></div>`
+    : '<div class="cp-m"><span class="muted">لم تُسجَّل قيمة لهذا المشروع</span></div>';
+  return `<div class="cp"><div class="cp-h"><b>${esc(p.name || '')}</b><span class="badge">${esc(st)}</span></div>` +
+    `<div class="cp-d"><span>استلام: <b>${recv}</b></span><span>تسليم: <b>${esc(deliv)}</b></span>${late}</div>${money}</div>`;
+}
+function clientGroup(key, name, list, extra) {
+  const t = clientTotals(list), open = !!S.clOpen[key];
+  const sorted = list.slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  let h = `<div class="client-row"><button class="gh cl-gh" data-act="toggle-client" data-id="${esc(key)}" aria-expanded="${open}"><span class="gh-main"><b>${esc(name)}</b><span class="muted">${t.n} مشروع${t.delivered ? ' · سُلّم ' + t.delivered : ''}${t.late ? ' · متأخر ' + t.late : ''}</span></span><span class="gh-arrow">${open ? '▾' : '◂'}</span></button>` +
+    `<div class="figs"><div class="fig"><span>إجمالي الدخل من الزبون</span><b>${lyd(t.value)}</b></div><div class="fig rem"><span>دخل المكتب</span><b>${lyd(t.office)}</b></div><div class="fig"><span>دخل الموظفين</span><b>${lyd(t.emp)}</b></div></div>` +
+    (t.dv ? `<p class="muted fsub">من المشاريع المكتملة: قيمة ${lyd(t.dv)} · دخل المكتب ${lyd(t.dOffice)}</p>` : '') +
+    (t.noValue ? `<p class="muted fsub">${t.noValue} مشروع بدون قيمة مسجلة (لا يدخل في الحساب).</p>` : '');
+  if (open) h += `<div class="cp-list">${sorted.map(clientProj).join('') || '<p class="muted">ما فيه مشاريع لهذا الزبون بعد.</p>'}</div>`;
+  return h + (extra || '') + '</div>';
+}
 function renderClients() {
   const cl = S.clients, el = $('clientList');
-  if (!cl.length) el.innerHTML = '<div class="empty"><strong>ما سجلت أي زبون بعد</strong>سجّل الزبائن الثابتين مع ملاحظاتهم، وتظهر تلقائياً للموظف في كل مشروع لهذا الزبون.</div>';
-  else el.innerHTML = cl.map(c => {
-    const n = S.projects.filter(p => p.clientId === c.id).length;
+  const ids = new Set(cl.map(c => c.id));
+  const loose = {};
+  S.projects.filter(p => !(p.clientId && ids.has(p.clientId))).forEach(p => { const k = (p.client || '').trim() || '—'; (loose[k] = loose[k] || []).push(p); });
+  const looseKeys = Object.keys(loose).sort((a, b) => a.localeCompare(b, 'ar'));
+  if (!cl.length && !looseKeys.length) { el.innerHTML = '<div class="empty"><strong>ما سجلت أي زبون بعد</strong>سجّل الزبائن الثابتين مع ملاحظاتهم، وتظهر تلقائياً للموظف في كل مشروع لهذا الزبون.</div>'; fillClients(); return; }
+  let h = cl.map(c => {
+    const mine = S.projects.filter(p => p.clientId === c.id);
     const del = S.confirmClient === c.id
       ? `<button class="btn small danger solid" data-act="client-yes" data-id="${esc(c.id)}">تأكيد الحذف</button><button class="btn small" data-act="client-no">إلغاء</button>`
       : `<button class="btn small danger" data-act="client-del" data-id="${esc(c.id)}">حذف</button>`;
-    return `<div class="client-row"><div class="ch"><b>${esc(c.name)}</b><span class="muted">${n} مشروع</span></div>` +
-      (c.notes ? `<p class="cnotes">${esc(c.notes)}</p>` : '<p class="muted">بدون ملاحظات.</p>') +
-      `<div class="acts"><button class="btn small" data-act="client-edit" data-id="${esc(c.id)}">تعديل</button>${del}</div></div>`;
+    const extra = (c.notes ? `<p class="cnotes">${esc(c.notes)}</p>` : '<p class="muted">بدون ملاحظات.</p>') +
+      `<div class="acts"><button class="btn small" data-act="client-edit" data-id="${esc(c.id)}">تعديل</button>${del}</div>`;
+    return clientGroup('c:' + c.id, c.name, mine, extra);
   }).join('');
+  if (looseKeys.length) {
+    h += '<h2 class="sec-h">زبائن غير مسجلين</h2><p class="muted" style="margin:-6px 0 4px">مشاريع كتبت لها اسم الزبون يدوياً. سجّل الزبون هنا ليظهر باسمه ويحصل على ملاحظات ثابتة.</p>';
+    h += looseKeys.map(k => clientGroup('u:' + k, k === '—' ? 'بدون اسم زبون' : k, loose[k], '')).join('');
+  }
+  el.innerHTML = h;
   fillClients();
 }
 function fillClients() {
@@ -507,6 +554,7 @@ document.addEventListener('click', e => {
     case 'tab': S.tab = el.dataset.tab; render(); break;
     case 'color-pick': S.colorPick = S.colorPick === id ? null : id; render(); break;
     case 'set-color': S.colorPick = null; run(() => updateDoc(doc(db, 'users', id), { color: v }), 'تم تغيير اللون'); break;
+    case 'toggle-client': S.clOpen[id || ''] = !S.clOpen[id || '']; render(); break;
     case 'toggle-group': S.collapsed[id || ''] = !S.collapsed[id || '']; render(); break;
     case 'new': openForm(null); break;
     case 'cancel-form': closeForm(); break;
