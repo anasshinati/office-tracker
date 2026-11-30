@@ -17,7 +17,7 @@ const PALETTE_NAMES = ['أزرق', 'أخضر', 'برتقالي', 'بنفسجي',
 
 const S = {
   uid: null, manager: false, me: null, projects: [], staff: [], pLoaded: false, sLoaded: false,
-  tab: 'projects', rM: new Date().getMonth(), rY: new Date().getFullYear(), fStaff: 'all', fStatus: 'active', editing: null, confirmDel: null, confirmStaff: null, confirmPay: null, revEdit: {}, clients: [], editingClient: null, confirmClient: null, collapsed: {}, colorPick: null,
+  tab: 'projects', rM: new Date().getMonth(), rOpen: {}, rY: new Date().getFullYear(), fStaff: 'all', fStatus: 'active', editing: null, confirmDel: null, confirmStaff: null, confirmPay: null, revEdit: {}, clients: [], editingClient: null, confirmClient: null, collapsed: {}, colorPick: null,
   noteEdit: {}, drafts: {}, pending: false, subs: [], fin: {}, clOpen: {}, clInc: {}, clNote: {}, pay: [], payFor: null, confirmCPay: null, inv: null
 };
 
@@ -304,19 +304,21 @@ function renderReports() {
   const ms = MONTHS.map((n, i) => `<option value="${i}"${i === S.rM ? ' selected' : ''}>${n}</option>`).join('');
   const mn = MONTHS[S.rM] + ' ' + S.rY;
   const om = repCalc(P, S.rY, S.rM), oy = repCalc(P, S.rY, -1);
-  const block = (t, r) => `<div class="rep-b"><h3>${t}</h3><div class="figs"><div class="fig"><span>إجمالي الدخل</span><b>${lyd(r.value)}</b></div><div class="fig"><span>دخل الموظفين</span><b>${lyd(r.emp)}</b></div><div class="fig rem"><span>صافي المكتب</span><b>${lyd(r.net)}</b></div></div><p class="muted fsub">${r.n} مشروع مُسلَّم</p></div>`;
+  const blk = r => `<div class="figs"><div class="fig"><span>إجمالي الدخل</span><b>${lyd(r.value)}</b></div><div class="fig"><span>دخل الموظفين</span><b>${lyd(r.emp)}</b></div><div class="fig rem"><span>صافي المكتب</span><b>${lyd(r.net)}</b></div></div><p class="muted fsub">${r.n} مشروع مُسلَّم</p>`;
+  const sec = (id, col, ch, title, body) => { const open = !!S.rOpen[id]; return `<div class="client-row" style="--gc:${col}"><button class="gh cl-gh" data-act="toggle-rep" data-id="${esc(id)}" aria-expanded="${open}">${ch ? `<span class="av" aria-hidden="true">${esc(ch)}</span>` : ''}<span class="gh-main"><b>${esc(title)}</b></span><span class="gh-arrow">${open ? '▾' : '◂'}</span></button>${open ? body : ''}</div>`; };
   let h = `<div class="panel rep-pick"><label>الشهر<select id="repM">${ms}</select></label><label>السنة<select id="repY">${ys}</select></label></div>`;
-  h += `<div class="panel acc-total"><h2>تقرير المكتب</h2>${block(mn, om)}${block('سنة ' + S.rY, oy)}`;
+  h += `<h2 class="rep-h">تقرير المكتب</h2>`;
+  h += sec('o-m', '#434343', '', mn, blk(om));
   let rows = '';
   for (let i = 0; i < 12; i++) { const r = repCalc(P, S.rY, i); if (r.n) rows += `<tr><td>${MONTHS[i]}</td><td>${lyd(r.value)}</td><td>${lyd(r.emp)}</td><td><b>${lyd(r.net)}</b></td></tr>`; }
-  h += rows ? `<table class="rep-t"><thead><tr><th>الشهر</th><th>الإجمالي</th><th>الموظفون</th><th>الصافي</th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="muted fsub">لا توجد مشاريع مُسلَّمة في هذه السنة.</p>';
-  h += `</div>`;
+  h += sec('o-y', '#434343', '', 'سنة ' + S.rY, blk(oy) + (rows ? `<table class="rep-t"><thead><tr><th>الشهر</th><th>الإجمالي</th><th>الموظفون</th><th>الصافي</th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="muted fsub">لا توجد مشاريع مُسلَّمة في هذه السنة.</p>'));
   const emps = S.staff.map(s => ({ id: s.id, name: s.name, col: colorOf(s.id) }));
   if (P.some(p => isSelf(p.assignee))) emps.push({ id: S.uid, name: 'أنا (المدير)', col: colorOf(S.uid) });
+  h += `<h2 class="rep-h">تقارير الموظفين</h2>`;
   emps.forEach(e => {
     const mine = P.filter(p => p.assignee === e.id), a = repCalc(mine, S.rY, S.rM), b = repCalc(mine, S.rY, -1), self = isSelf(e.id);
     const f = (t, r) => `<div class="fig"><span>${t}</span><b>${lyd(self ? r.value : r.emp)}</b><small class="muted">${r.n} مشروع</small></div>`;
-    h += `<div class="panel acc"><div class="acc-h"><span class="av" style="background:${e.col};color:#fff">${esc((e.name || '?').trim().charAt(0))}</span><div><b>${esc(e.name)}</b><span class="muted">${self ? 'قيمة مشاريعه (كلها للمكتب)' : 'دخله من الأتعاب'}</span></div></div><div class="figs two">${f(mn, a)}${f('سنة ' + S.rY, b)}</div></div>`;
+    h += sec('e-' + e.id, e.col, (e.name || '?').trim().charAt(0), e.name, `<p class="muted fsub">${self ? 'قيمة مشاريعه (كلها للمكتب)' : 'دخله من الأتعاب'}</p><div class="figs two">${f(mn, a)}${f('سنة ' + S.rY, b)}</div>`);
   });
   if (!emps.length) h += '<div class="empty"><strong>لا يوجد موظفون بعد</strong></div>';
   h += `<p class="muted fsub" style="padding:0 4px">الدخل يُحسب في شهر تسليم المشروع.</p>`;
@@ -650,7 +652,7 @@ document.addEventListener('focusout', () => { if (S.pending) { S.pending = false
 function stopSubs() { S.subs.forEach(u => { try { u(); } catch (e) { } }); S.subs = []; }
 function resetState() {
   stopSubs();
-  Object.assign(S, { uid: null, manager: false, me: null, projects: [], staff: [], pLoaded: false, sLoaded: false, tab: 'projects', rM: new Date().getMonth(), rY: new Date().getFullYear(), fStaff: 'all', fStatus: 'active', editing: null, confirmDel: null, confirmStaff: null, confirmPay: null, revEdit: {}, clients: [], editingClient: null, confirmClient: null, collapsed: {}, colorPick: null, noteEdit: {}, drafts: {}, fin: {}, pay: [], payFor: null, confirmCPay: null, inv: null });
+  Object.assign(S, { uid: null, manager: false, me: null, projects: [], staff: [], pLoaded: false, sLoaded: false, tab: 'projects', rM: new Date().getMonth(), rOpen: {}, rY: new Date().getFullYear(), fStaff: 'all', fStatus: 'active', editing: null, confirmDel: null, confirmStaff: null, confirmPay: null, revEdit: {}, clients: [], editingClient: null, confirmClient: null, collapsed: {}, colorPick: null, noteEdit: {}, drafts: {}, fin: {}, pay: [], payFor: null, confirmCPay: null, inv: null });
   closeForm();
 }
 function startApp() {
@@ -717,6 +719,7 @@ document.addEventListener('click', e => {
     case 'set-color': S.colorPick = null; run(() => updateDoc(doc(db, 'users', id), { color: v }), 'تم تغيير اللون'); break;
     case 'toggle-cnote': S.clNote[id || ''] = !S.clNote[id || '']; render(); break;
     case 'toggle-income': S.clInc[id || ''] = !S.clInc[id || '']; render(); break;
+    case 'toggle-rep': S.rOpen[id || ''] = !S.rOpen[id || '']; render(); break;
     case 'toggle-client': S.clOpen[id || ''] = !S.clOpen[id || '']; render(); break;
     case 'toggle-group': S.collapsed[id || ''] = !S.collapsed[id || '']; render(); break;
     case 'new': openForm(null); break;

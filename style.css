@@ -314,3 +314,7 @@ div.rev textarea{color:var(--ink)}
 .rep-t th,.rep-t td{padding:7px 4px;text-align:right;border-bottom:1px solid var(--line,#e5e5e5)}
 .rep-t th{color:var(--muted);font-weight:600}
 .fig small{margin-top:2px}
+
+.rep-h{font-size:15px;margin:14px 4px 8px}
+#reports .client-row{margin-bottom:10px}
+#reports .client-row:has(.cl-gh[aria-expanded="false"]){padding-bottom:0}
