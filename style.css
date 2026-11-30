@@ -306,3 +306,11 @@ div.rev textarea{color:var(--ink)}
 
 .fsel{margin-bottom:8px}
 .fsel select{font-weight:600}
+
+.rep-pick{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.rep-pick label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+.rep-b{margin-bottom:14px}.rep-b h3{font-size:15px;margin:0 0 8px}
+.rep-t{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+.rep-t th,.rep-t td{padding:7px 4px;text-align:right;border-bottom:1px solid var(--line,#e5e5e5)}
+.rep-t th{color:var(--muted);font-weight:600}
+.fig small{margin-top:2px}

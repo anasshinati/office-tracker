@@ -17,7 +17,7 @@ const PALETTE_NAMES = ['أزرق', 'أخضر', 'برتقالي', 'بنفسجي',
 
 const S = {
   uid: null, manager: false, me: null, projects: [], staff: [], pLoaded: false, sLoaded: false,
-  tab: 'projects', fStaff: 'all', fStatus: 'active', editing: null, confirmDel: null, confirmStaff: null, confirmPay: null, revEdit: {}, clients: [], editingClient: null, confirmClient: null, collapsed: {}, colorPick: null,
+  tab: 'projects', rM: new Date().getMonth(), rY: new Date().getFullYear(), fStaff: 'all', fStatus: 'active', editing: null, confirmDel: null, confirmStaff: null, confirmPay: null, revEdit: {}, clients: [], editingClient: null, confirmClient: null, collapsed: {}, colorPick: null,
   noteEdit: {}, drafts: {}, pending: false, subs: [], fin: {}, clOpen: {}, clInc: {}, clNote: {}, pay: [], payFor: null, confirmCPay: null, inv: null
 };
 
@@ -210,6 +210,9 @@ function renderManager() {
   $('tabS').setAttribute('aria-selected', S.tab === 'staff');
   $('tabC').setAttribute('aria-selected', S.tab === 'clients');
   $('tabA').setAttribute('aria-selected', S.tab === 'accounts');
+  $('tabR').setAttribute('aria-selected', S.tab === 'reports');
+  $('paneReports').hidden = S.tab !== 'reports';
+  renderReports();
   $('paneAccounts').hidden = S.tab !== 'accounts';
   renderAccounts();
   $('paneClients').hidden = S.tab !== 'clients';
@@ -287,6 +290,39 @@ function figs(f) {
     `<div class="fig rem"><span>المتبقي</span><b>${lyd(f.rem)}</b></div></div>` +
     (f.rem ? `<p class="muted fsub">من المتبقي: مستحق الآن (مشاريع مكتملة) <b>${lyd(f.dueNow)}</b> · على مشاريع قيد العمل <b>${lyd(f.working)}</b></p>` : '');
 }
+function repCalc(list, y, m) {
+  const d = list.filter(p => { if (p.status !== 'done' || !p.doneAt) return false; const t = new Date(p.doneAt); return t.getFullYear() === y && (m < 0 || t.getMonth() === m); });
+  const value = d.reduce((a, p) => a + valOf(p), 0), emp = d.reduce((a, p) => a + feeOf(p), 0);
+  return { n: d.length, value, emp, net: value - emp, paid: d.filter(p => p.paid).reduce((a, p) => a + feeOf(p), 0) };
+}
+function renderReports() {
+  if (S.tab !== 'reports') return;
+  const P = S.projects, cur = new Date().getFullYear();
+  let minY = cur; P.forEach(p => { if (p.doneAt) minY = Math.min(minY, new Date(p.doneAt).getFullYear()); });
+  if (S.rY < minY) S.rY = minY;
+  let ys = ''; for (let y = cur; y >= minY; y--) ys += `<option value="${y}"${y === S.rY ? ' selected' : ''}>${y}</option>`;
+  const ms = MONTHS.map((n, i) => `<option value="${i}"${i === S.rM ? ' selected' : ''}>${n}</option>`).join('');
+  const mn = MONTHS[S.rM] + ' ' + S.rY;
+  const om = repCalc(P, S.rY, S.rM), oy = repCalc(P, S.rY, -1);
+  const block = (t, r) => `<div class="rep-b"><h3>${t}</h3><div class="figs"><div class="fig"><span>إجمالي الدخل</span><b>${lyd(r.value)}</b></div><div class="fig"><span>دخل الموظفين</span><b>${lyd(r.emp)}</b></div><div class="fig rem"><span>صافي المكتب</span><b>${lyd(r.net)}</b></div></div><p class="muted fsub">${r.n} مشروع مُسلَّم</p></div>`;
+  let h = `<div class="panel rep-pick"><label>الشهر<select id="repM">${ms}</select></label><label>السنة<select id="repY">${ys}</select></label></div>`;
+  h += `<div class="panel acc-total"><h2>تقرير المكتب</h2>${block(mn, om)}${block('سنة ' + S.rY, oy)}`;
+  let rows = '';
+  for (let i = 0; i < 12; i++) { const r = repCalc(P, S.rY, i); if (r.n) rows += `<tr><td>${MONTHS[i]}</td><td>${lyd(r.value)}</td><td>${lyd(r.emp)}</td><td><b>${lyd(r.net)}</b></td></tr>`; }
+  h += rows ? `<table class="rep-t"><thead><tr><th>الشهر</th><th>الإجمالي</th><th>الموظفون</th><th>الصافي</th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="muted fsub">لا توجد مشاريع مُسلَّمة في هذه السنة.</p>';
+  h += `</div>`;
+  const emps = S.staff.map(s => ({ id: s.id, name: s.name, col: colorOf(s.id) }));
+  if (P.some(p => isSelf(p.assignee))) emps.push({ id: S.uid, name: 'أنا (المدير)', col: colorOf(S.uid) });
+  emps.forEach(e => {
+    const mine = P.filter(p => p.assignee === e.id), a = repCalc(mine, S.rY, S.rM), b = repCalc(mine, S.rY, -1), self = isSelf(e.id);
+    const f = (t, r) => `<div class="fig"><span>${t}</span><b>${lyd(self ? r.value : r.emp)}</b><small class="muted">${r.n} مشروع</small></div>`;
+    h += `<div class="panel acc"><div class="acc-h"><span class="av" style="background:${e.col};color:#fff">${esc((e.name || '?').trim().charAt(0))}</span><div><b>${esc(e.name)}</b><span class="muted">${self ? 'قيمة مشاريعه (كلها للمكتب)' : 'دخله من الأتعاب'}</span></div></div><div class="figs two">${f(mn, a)}${f('سنة ' + S.rY, b)}</div></div>`;
+  });
+  if (!emps.length) h += '<div class="empty"><strong>لا يوجد موظفون بعد</strong></div>';
+  h += `<p class="muted fsub" style="padding:0 4px">الدخل يُحسب في شهر تسليم المشروع.</p>`;
+  $('reports').innerHTML = h;
+}
+
 function renderAccounts() {
   if (S.tab !== 'accounts') return;
   const P = S.projects, all = calcFees(P);
@@ -486,6 +522,7 @@ function paintInvoice() {
 ['invNo', 'invDate', 'invPaid'].forEach(id => $(id).addEventListener('input', paintInvoice));
 $('invPick').addEventListener('change', e => { const id = e.target.dataset && e.target.dataset.inv; if (!id || !S.inv) return; e.target.checked ? S.inv.ids.add(id) : S.inv.ids.delete(id); paintInvoice(); });
 $('staffChips').addEventListener('change', e => { if (e.target && e.target.id === 'fStaffSel') { S.fStaff = e.target.value; render(); } });
+$('reports').addEventListener('change', e => { if (e.target.id === 'repM') S.rM = +e.target.value; else if (e.target.id === 'repY') S.rY = +e.target.value; else return; render(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.inv) closeInvoice(); });
 function loadH2P() {
   return new Promise((res, rej) => {
@@ -613,7 +650,7 @@ document.addEventListener('focusout', () => { if (S.pending) { S.pending = false
 function stopSubs() { S.subs.forEach(u => { try { u(); } catch (e) { } }); S.subs = []; }
 function resetState() {
   stopSubs();
-  Object.assign(S, { uid: null, manager: false, me: null, projects: [], staff: [], pLoaded: false, sLoaded: false, tab: 'projects', fStaff: 'all', fStatus: 'active', editing: null, confirmDel: null, confirmStaff: null, confirmPay: null, revEdit: {}, clients: [], editingClient: null, confirmClient: null, collapsed: {}, colorPick: null, noteEdit: {}, drafts: {}, fin: {}, pay: [], payFor: null, confirmCPay: null, inv: null });
+  Object.assign(S, { uid: null, manager: false, me: null, projects: [], staff: [], pLoaded: false, sLoaded: false, tab: 'projects', rM: new Date().getMonth(), rY: new Date().getFullYear(), fStaff: 'all', fStatus: 'active', editing: null, confirmDel: null, confirmStaff: null, confirmPay: null, revEdit: {}, clients: [], editingClient: null, confirmClient: null, collapsed: {}, colorPick: null, noteEdit: {}, drafts: {}, fin: {}, pay: [], payFor: null, confirmCPay: null, inv: null });
   closeForm();
 }
 function startApp() {
