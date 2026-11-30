@@ -18,7 +18,7 @@ const PALETTE_NAMES = ['أزرق', 'أخضر', 'برتقالي', 'بنفسجي',
 const S = {
   uid: null, manager: false, me: null, projects: [], staff: [], pLoaded: false, sLoaded: false,
   tab: 'projects', fStaff: 'all', fStatus: 'active', editing: null, confirmDel: null, confirmStaff: null, confirmPay: null, revEdit: {}, clients: [], editingClient: null, confirmClient: null, collapsed: {}, colorPick: null,
-  noteEdit: {}, drafts: {}, pending: false, subs: [], fin: {}, clOpen: {}, pay: [], payFor: null, confirmCPay: null, inv: null
+  noteEdit: {}, drafts: {}, pending: false, subs: [], fin: {}, clOpen: {}, clInc: {}, pay: [], payFor: null, confirmCPay: null, inv: null
 };
 
 const VAPID_PUBLIC = 'BHssSfFubIzJ3TxQElM-Z5lYClZGivvqJ9hgonsiob98uKWJc3ZNWFEorS-ofHXq0opuPOrt4w60rOhj_M8d3wQ';
@@ -329,13 +329,14 @@ function clientProj(p) {
 const payOf = key => S.pay.filter(x => x.key === key);
 const receivedOf = key => payOf(key).reduce((a, x) => a + (Number(x.amount) || 0), 0);
 function clientGroup(key, name, list, extra) {
-  const t = clientTotals(list), open = !!S.clOpen[key];
+  const t = clientTotals(list), open = !!S.clOpen[key], inc = !!S.clInc[key];
   const sorted = list.slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
   let h = `<div class="client-row"><button class="gh cl-gh" data-act="toggle-client" data-id="${esc(key)}" aria-expanded="${open}"><span class="gh-main"><b>${esc(name)}</b><span class="muted">${t.n} مشروع${t.delivered ? ' · سُلّم ' + t.delivered : ''}${t.late ? ' · متأخر ' + t.late : ''}</span></span><span class="gh-arrow">${open ? '▾' : '◂'}</span></button>` +
-    `<div class="figs"><div class="fig"><span>إجمالي الدخل من الزبون</span><b>${lyd(t.value)}</b></div><div class="fig rem"><span>دخل المكتب</span><b>${lyd(t.office)}</b></div><div class="fig"><span>دخل الموظفين</span><b>${lyd(t.emp)}</b></div></div>` +
-    `<div class="figs two"><div class="fig"><span>المستلم من الزبون</span><b>${lyd(receivedOf(key))}</b></div><div class="fig due"><span>المتبقي على الزبون</span><b>${lyd(Math.max(0, t.value - receivedOf(key)))}</b></div></div>` +
-    (receivedOf(key) > t.value && t.value ? `<p class="muted fsub">المبلغ المستلم أكثر من قيمة المشاريع بـ ${lyd(receivedOf(key) - t.value)}.</p>` : '') +
+    `<div class="figs two"><div class="fig"><span>المسدَّد من الزبون</span><b>${lyd(receivedOf(key))}</b></div><div class="fig due"><span>المتبقي على الزبون</span><b>${lyd(Math.max(0, t.value - receivedOf(key)))}</b></div></div>` +
+    (receivedOf(key) > t.value && t.value ? `<p class="muted fsub">المبلغ المسدَّد أكثر من قيمة المشاريع بـ ${lyd(receivedOf(key) - t.value)}.</p>` : '') +
     `<div class="cl-acts"><button class="btn small primary" data-act="cpay-open" data-id="${esc(key)}">+ تسجيل دفعة</button><button class="btn small" data-act="inv-open" data-id="${esc(key)}">فاتورة PDF</button></div>` +
+    `<button class="gh inc-gh" data-act="toggle-income" data-id="${esc(key)}" aria-expanded="${inc}"><span class="gh-main"><b>الدخل والتفاصيل</b></span><span class="gh-arrow">${inc ? '▾' : '◂'}</span></button>`;
+  if (inc) h += `<div class="figs"><div class="fig"><span>إجمالي الدخل من الزبون</span><b>${lyd(t.value)}</b></div><div class="fig rem"><span>دخل المكتب</span><b>${lyd(t.office)}</b></div><div class="fig"><span>دخل الموظفين</span><b>${lyd(t.emp)}</b></div></div>` +
     (t.dv ? `<p class="muted fsub">من المشاريع المكتملة: قيمة ${lyd(t.dv)} · دخل المكتب ${lyd(t.dOffice)}</p>` : '') +
     (t.noValue ? `<p class="muted fsub">${t.noValue} مشروع بدون قيمة مسجلة (لا يدخل في الحساب).</p>` : '');
   if (open) {
@@ -660,6 +661,7 @@ document.addEventListener('click', e => {
     case 'tab': S.tab = el.dataset.tab; render(); break;
     case 'color-pick': S.colorPick = S.colorPick === id ? null : id; render(); break;
     case 'set-color': S.colorPick = null; run(() => updateDoc(doc(db, 'users', id), { color: v }), 'تم تغيير اللون'); break;
+    case 'toggle-income': S.clInc[id || ''] = !S.clInc[id || '']; render(); break;
     case 'toggle-client': S.clOpen[id || ''] = !S.clOpen[id || '']; render(); break;
     case 'toggle-group': S.collapsed[id || ''] = !S.collapsed[id || '']; render(); break;
     case 'new': openForm(null); break;
