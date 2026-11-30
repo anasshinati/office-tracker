@@ -328,8 +328,7 @@ function clientProj(p) {
 }
 const payOf = key => S.pay.filter(x => x.key === key);
 const receivedOf = key => payOf(key).reduce((a, x) => a + (Number(x.amount) || 0), 0);
-const CL_COLORS = PALETTE.filter(c => c !== '#0f766e');
-function clientColor(key) { let h = 0; for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return CL_COLORS[h % CL_COLORS.length]; }
+const clientColor = () => '#8B6572';
 function clientGroup(key, name, list, extra) {
   const t = clientTotals(list), open = !!S.clOpen[key], inc = !!S.clInc[key];
   const sorted = list.slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
