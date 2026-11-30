@@ -332,7 +332,7 @@ function clientGroup(key, name, list, extra) {
   const t = clientTotals(list), open = !!S.clOpen[key], inc = !!S.clInc[key];
   const sorted = list.slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
   let h = `<div class="client-row"><button class="gh cl-gh" data-act="toggle-client" data-id="${esc(key)}" aria-expanded="${open}"><span class="gh-main"><b>${esc(name)}</b><span class="muted">${t.n} مشروع${t.delivered ? ' · سُلّم ' + t.delivered : ''}${t.late ? ' · متأخر ' + t.late : ''}</span></span><span class="gh-arrow">${open ? '▾' : '◂'}</span></button>` +
-    `<div class="figs two"><div class="fig"><span>المسدَّد من الزبون</span><b>${lyd(receivedOf(key))}</b></div><div class="fig due"><span>المتبقي على الزبون</span><b>${lyd(Math.max(0, t.value - receivedOf(key)))}</b></div></div>` +
+    `<div class="figs two"><div class="fig paid"><span>المسدَّد من الزبون</span><b>${lyd(receivedOf(key))}</b></div><div class="fig due"><span>المتبقي على الزبون</span><b>${lyd(Math.max(0, t.value - receivedOf(key)))}</b></div></div>` +
     (receivedOf(key) > t.value && t.value ? `<p class="muted fsub">المبلغ المسدَّد أكثر من قيمة المشاريع بـ ${lyd(receivedOf(key) - t.value)}.</p>` : '') +
     `<div class="cl-acts"><button class="btn small primary" data-act="cpay-open" data-id="${esc(key)}">+ تسجيل دفعة</button><button class="btn small" data-act="inv-open" data-id="${esc(key)}">فاتورة PDF</button></div>` +
     `<button class="gh inc-gh" data-act="toggle-income" data-id="${esc(key)}" aria-expanded="${inc}"><span class="gh-main"><b>الدخل والتفاصيل</b></span><span class="gh-arrow">${inc ? '▾' : '◂'}</span></button>`;

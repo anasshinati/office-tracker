@@ -251,7 +251,10 @@ div.rev textarea{color:var(--ink)}
 .lt-ok{color:#0f766e}
 
 .figs.two{grid-template-columns:1fr 1fr}
-.fig.due{border:1.5px solid var(--ink)}
+.fig.due{background:#F3AC55;color:#111}
+.fig.due span{color:#111;opacity:.8}
+.fig.paid{background:#0F766E;color:#fff}
+.fig.paid span{color:#fff;opacity:.85}
 .cl-acts{display:flex;gap:8px;flex-wrap:wrap}
 .cpays{display:flex;flex-direction:column;gap:6px}
 .cpay{display:flex;align-items:center;gap:10px;background:var(--field);border-radius:10px;padding:8px 12px;font-size:.9rem;flex-wrap:wrap}
