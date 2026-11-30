@@ -224,13 +224,18 @@ function renderManager() {
   const owedAll = owed(P);
   $('mMoney').hidden = !owedAll;
   $('mMoney').innerHTML = owedAll ? `<span>أتعاب مستحقة للموظفين (مشاريع مكتملة غير مسددة)</span><b>${lyd(owedAll)}</b>` : '';
-  let chips = `<button class="chip" data-act="fstaff" data-v="all" aria-pressed="${S.fStaff === 'all'}">كل الموظفين</button>`;
-  S.staff.forEach(s => {
-    const n = P.filter(p => p.assignee === s.id && isActive(p)).length;
-    chips += `<button class="chip" data-act="fstaff" data-v="${esc(s.id)}" aria-pressed="${S.fStaff === s.id}">${esc(s.name)}<i>${n}</i></button>`;
-  });
-  { const n = P.filter(p => isSelf(p.assignee) && isActive(p)).length; chips += `<button class="chip" data-act="fstaff" data-v="${esc(S.uid)}" aria-pressed="${S.fStaff === S.uid}">أنا<i>${n}</i></button>`; }
-  $('staffChips').innerHTML = chips;
+  {
+    const nAll = P.filter(isActive).length;
+    let opts = `<option value="all"${S.fStaff === 'all' ? ' selected' : ''}>كل الموظفين (${nAll})</option>`;
+    S.staff.forEach(s => {
+      const n = P.filter(p => p.assignee === s.id && isActive(p)).length;
+      opts += `<option value="${esc(s.id)}"${S.fStaff === s.id ? ' selected' : ''}>${esc(s.name)} (${n})</option>`;
+    });
+    { const n = P.filter(p => isSelf(p.assignee) && isActive(p)).length; opts += `<option value="${esc(S.uid)}"${S.fStaff === S.uid ? ' selected' : ''}>أنا (المدير) (${n})</option>`; }
+    const html = `<select id="fStaffSel" aria-label="تصفية حسب الموظف">${opts}</select>`;
+    const box = $('staffChips');
+    if (box.dataset.h !== html) { box.innerHTML = html; box.dataset.h = html; }
+  }
   const base = S.fStaff === 'all' ? P : P.filter(p => p.assignee === S.fStaff);
   statusChips(base, $('statusChips'));
   const list = byStatus(base).slice().sort(sortP);
@@ -480,6 +485,7 @@ function paintInvoice() {
 }
 ['invNo', 'invDate', 'invPaid'].forEach(id => $(id).addEventListener('input', paintInvoice));
 $('invPick').addEventListener('change', e => { const id = e.target.dataset && e.target.dataset.inv; if (!id || !S.inv) return; e.target.checked ? S.inv.ids.add(id) : S.inv.ids.delete(id); paintInvoice(); });
+$('staffChips').addEventListener('change', e => { if (e.target && e.target.id === 'fStaffSel') { S.fStaff = e.target.value; render(); } });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.inv) closeInvoice(); });
 function loadH2P() {
   return new Promise((res, rej) => {

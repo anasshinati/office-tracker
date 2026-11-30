@@ -303,3 +303,6 @@ div.rev textarea{color:var(--ink)}
 .client-row .cl-gh .gh-arrow{color:#fff}
 .client-row .inc-gh{background:var(--field);border:1px solid var(--line);border-radius:10px;width:auto;min-height:44px;color:var(--ink)}
 .client-row .inc-gh .gh-arrow{color:var(--muted)}
+
+.fsel{margin-bottom:8px}
+.fsel select{font-weight:600}
