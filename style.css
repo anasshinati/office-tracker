@@ -249,3 +249,41 @@ div.rev textarea{color:var(--ink)}
 .lt{font-weight:600;font-size:.84rem}
 .lt-late{color:#b4330b}
 .lt-ok{color:#0f766e}
+
+.figs.two{grid-template-columns:1fr 1fr}
+.fig.due{border:1.5px solid var(--ink)}
+.cl-acts{display:flex;gap:8px;flex-wrap:wrap}
+.cpays{display:flex;flex-direction:column;gap:6px}
+.cpay{display:flex;align-items:center;gap:10px;background:var(--field);border-radius:10px;padding:8px 12px;font-size:.9rem;flex-wrap:wrap}
+.cpay .grow{flex:1;min-width:120px}
+.cpay b{font-variant-numeric:tabular-nums}
+.modal{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.55);overflow:auto;padding:16px}
+.modal-box{background:var(--surface);border:1px solid var(--line);border-radius:14px;max-width:760px;margin:0 auto;padding:16px}
+.modal-h{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+.modal-h h2{margin:0}
+.inv-pick label,.inv-opt{display:flex;gap:8px;align-items:center;padding:5px 0;font-size:.92rem;cursor:pointer}
+.inv-opt{margin-top:6px}
+.inv-pick input,.inv-opt input{width:18px;height:18px;flex:none}
+.inv-preview{margin:14px 0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+/* الفاتورة: ألوان ثابتة (ورقية) بغض النظر عن الوضع الليلي */
+.inv{background:#fff;color:#111;padding:28px 26px;font-size:15px;line-height:1.7}
+.inv-top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;border-bottom:2px solid #111;padding-bottom:14px}
+.inv-logo{height:72px;width:auto;filter:none!important}
+.inv-title{text-align:start}
+.inv-title .mt{display:flex;gap:10px;font-size:.92rem}
+.inv-title .mt span{color:#666}
+.inv-title h1{margin:0 0 4px;font-size:1.7rem;color:#111}
+.inv-to{margin:18px 0 12px;display:flex;flex-direction:column}
+.inv-to span{color:#666;font-size:.85rem}
+.inv-to b{font-size:1.15rem}
+.inv-t{width:100%;border-collapse:collapse;margin-top:6px}
+.inv-t th{background:#111;color:#fff;padding:8px 10px;text-align:start;font-size:.9rem}
+.inv-t td{padding:9px 10px;border-bottom:1px solid #ddd;vertical-align:top}
+.inv-t .n{width:40px;color:#666}
+.inv-t .a{text-align:end;white-space:nowrap;font-variant-numeric:tabular-nums}
+.inv-t th:last-child{text-align:end}
+.inv-sum{margin-top:14px;margin-inline-start:auto;width:min(100%,320px);display:flex;flex-direction:column;gap:4px}
+.inv-sum .r{display:flex;justify-content:space-between;gap:12px;padding:6px 10px}
+.inv-sum .r.tot{background:#111;color:#fff;font-size:1.05rem}
+.inv-sum .r.due{border:1.5px solid #111;font-weight:700}
+.inv-foot{margin:26px 0 0;text-align:center;color:#666;font-size:.9rem}

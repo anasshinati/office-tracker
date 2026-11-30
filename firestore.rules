@@ -42,6 +42,11 @@ service cloud.firestore {
       allow delete: if isManager() || (isStaff() && request.auth.uid == userId);
     }
 
+    // مدفوعات الزبائن: للمدير فقط
+    match /clientPayments/{payId} {
+      allow read, write: if isManager();
+    }
+
     match /projects/{projectId} {
       allow read: if isManager() || (isStaff() && resource.data.assignee == request.auth.uid);
       allow create, delete: if isManager();

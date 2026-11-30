@@ -131,6 +131,15 @@
       </div>
 
       <div id="paneClients" hidden>
+        <form id="payForm" class="panel" hidden>
+          <h2>تسجيل دفعة من <span id="payClient"></span></h2>
+          <div class="grid">
+            <div class="fld"><label for="pAmt">المبلغ المستلم (دينار ليبي)</label><input id="pAmt" type="number" inputmode="decimal" min="0" step="any" required></div>
+            <div class="fld"><label for="pDate">التاريخ</label><input id="pDate" type="date" required></div>
+            <div class="fld full"><label for="pNote">ملاحظة (اختياري)</label><input id="pNote" maxlength="120" placeholder="مثال: دفعة أولى، تحويل مصرفي…"></div>
+            <div class="full form-acts" style="margin-top:0"><button class="btn primary" type="submit" id="btnPay">حفظ الدفعة</button><button class="btn" type="button" data-act="cpay-cancel">إلغاء</button></div>
+          </div>
+        </form>
         <form id="clientForm" class="panel">
           <h2 id="clientFormTitle">إضافة زبون</h2>
           <div class="grid">
@@ -175,6 +184,23 @@
         <div class="list" id="eList"></div>
       </div>
     </section>
+  </div>
+
+  <div id="invModal" class="modal" hidden>
+    <div class="modal-box">
+      <div class="modal-h"><h2>فاتورة: <span id="invClient"></span></h2><button class="btn small" type="button" data-act="inv-close">إغلاق</button></div>
+      <div class="grid">
+        <div class="fld"><label for="invNo">رقم الفاتورة (اختياري)</label><input id="invNo" maxlength="30" dir="ltr" placeholder="مثال: 2026-015"></div>
+        <div class="fld"><label for="invDate">تاريخ الفاتورة</label><input id="invDate" type="date"></div>
+      </div>
+      <div class="fld" style="margin-top:12px"><label>المشاريع في الفاتورة</label><div id="invPick" class="inv-pick"></div></div>
+      <label class="inv-opt"><input type="checkbox" id="invPaid"> إظهار المبلغ المستلم والمتبقي في الفاتورة</label>
+      <div id="invPreview" class="inv-preview"></div>
+      <div class="form-acts">
+        <button class="btn primary" type="button" data-act="inv-pdf" id="btnInvPdf">تنزيل PDF</button>
+        <button class="btn" type="button" data-act="inv-share" id="btnInvShare">مشاركة</button>
+      </div>
+    </div>
   </div>
 
   <div id="toast" class="toast" role="status" hidden></div>

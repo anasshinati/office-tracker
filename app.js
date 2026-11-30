@@ -18,7 +18,7 @@ const PALETTE_NAMES = ['أزرق', 'أخضر', 'برتقالي', 'بنفسجي',
 const S = {
   uid: null, manager: false, me: null, projects: [], staff: [], pLoaded: false, sLoaded: false,
   tab: 'projects', fStaff: 'all', fStatus: 'active', editing: null, confirmDel: null, confirmStaff: null, confirmPay: null, revEdit: {}, clients: [], editingClient: null, confirmClient: null, collapsed: {}, colorPick: null,
-  noteEdit: {}, drafts: {}, pending: false, subs: [], fin: {}, clOpen: {}
+  noteEdit: {}, drafts: {}, pending: false, subs: [], fin: {}, clOpen: {}, pay: [], payFor: null, confirmCPay: null, inv: null
 };
 
 const VAPID_PUBLIC = 'BHssSfFubIzJ3TxQElM-Z5lYClZGivvqJ9hgonsiob98uKWJc3ZNWFEorS-ofHXq0opuPOrt4w60rOhj_M8d3wQ';
@@ -326,13 +326,28 @@ function clientProj(p) {
   return `<div class="cp"><div class="cp-h"><b>${esc(p.name || '')}</b><span class="badge">${esc(st)}</span></div>` +
     `<div class="cp-d"><span>استلام: <b>${recv}</b></span><span>تسليم: <b>${esc(deliv)}</b></span>${late}</div>${money}</div>`;
 }
+const payOf = key => S.pay.filter(x => x.key === key);
+const receivedOf = key => payOf(key).reduce((a, x) => a + (Number(x.amount) || 0), 0);
 function clientGroup(key, name, list, extra) {
   const t = clientTotals(list), open = !!S.clOpen[key];
   const sorted = list.slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
   let h = `<div class="client-row"><button class="gh cl-gh" data-act="toggle-client" data-id="${esc(key)}" aria-expanded="${open}"><span class="gh-main"><b>${esc(name)}</b><span class="muted">${t.n} مشروع${t.delivered ? ' · سُلّم ' + t.delivered : ''}${t.late ? ' · متأخر ' + t.late : ''}</span></span><span class="gh-arrow">${open ? '▾' : '◂'}</span></button>` +
     `<div class="figs"><div class="fig"><span>إجمالي الدخل من الزبون</span><b>${lyd(t.value)}</b></div><div class="fig rem"><span>دخل المكتب</span><b>${lyd(t.office)}</b></div><div class="fig"><span>دخل الموظفين</span><b>${lyd(t.emp)}</b></div></div>` +
+    `<div class="figs two"><div class="fig"><span>المستلم من الزبون</span><b>${lyd(receivedOf(key))}</b></div><div class="fig due"><span>المتبقي على الزبون</span><b>${lyd(Math.max(0, t.value - receivedOf(key)))}</b></div></div>` +
+    (receivedOf(key) > t.value && t.value ? `<p class="muted fsub">المبلغ المستلم أكثر من قيمة المشاريع بـ ${lyd(receivedOf(key) - t.value)}.</p>` : '') +
+    `<div class="cl-acts"><button class="btn small primary" data-act="cpay-open" data-id="${esc(key)}">+ تسجيل دفعة</button><button class="btn small" data-act="inv-open" data-id="${esc(key)}">فاتورة PDF</button></div>` +
     (t.dv ? `<p class="muted fsub">من المشاريع المكتملة: قيمة ${lyd(t.dv)} · دخل المكتب ${lyd(t.dOffice)}</p>` : '') +
     (t.noValue ? `<p class="muted fsub">${t.noValue} مشروع بدون قيمة مسجلة (لا يدخل في الحساب).</p>` : '');
+  if (open) {
+    const pays = payOf(key).sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0));
+    if (pays.length) h += '<div class="cpays"><b class="muted">الدفعات المستلمة</b>' + pays.map(x => {
+      const d = parseD(x.date), ds = d ? d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear() : '';
+      const del = S.confirmCPay === x.id
+        ? `<button class="btn small danger solid" data-act="cpay-del-yes" data-id="${esc(x.id)}">تأكيد الحذف</button><button class="btn small" data-act="cpay-del-no">إلغاء</button>`
+        : `<button class="btn small danger" data-act="cpay-del" data-id="${esc(x.id)}">حذف</button>`;
+      return `<div class="cpay"><span>${ds}</span><b>${lyd(Number(x.amount) || 0)}</b><span class="grow muted">${esc(x.note || '')}</span>${del}</div>`;
+    }).join('') + '</div>';
+  }
   if (open) h += `<div class="cp-list">${sorted.map(clientProj).join('') || '<p class="muted">ما فيه مشاريع لهذا الزبون بعد.</p>'}</div>`;
   return h + (extra || '') + '</div>';
 }
@@ -399,6 +414,94 @@ function openForm(p) {
   $('fName').focus({ preventScroll: true });
 }
 function closeForm() { S.editing = null; $('projForm').hidden = true; }
+
+// ---------- payments & invoice ----------
+const todayStr = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const dateAr = str => { const d = parseD(str); return d ? d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear() : ''; };
+function clientNameByKey(key) {
+  if (key.startsWith('c:')) { const c = S.clients.find(x => 'c:' + x.id === key); return c ? c.name : ''; }
+  const n = key.slice(2); return n === '—' ? 'بدون اسم زبون' : n;
+}
+function clientProjectsByKey(key) {
+  if (key.startsWith('c:')) return S.projects.filter(p => 'c:' + p.clientId === key);
+  const ids = new Set(S.clients.map(c => c.id)), nm = key.slice(2);
+  return S.projects.filter(p => !(p.clientId && ids.has(p.clientId)) && ((p.client || '').trim() || '—') === nm);
+}
+$('payForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const amount = parseFloat($('pAmt').value), date = $('pDate').value, note = $('pNote').value.trim();
+  if (!S.payFor || !(amount > 0) || !date) { toast('اكتب مبلغاً صحيحاً وتاريخاً', true); return; }
+  const btn = $('btnPay'); btn.disabled = true;
+  const ok = await run(() => addDoc(collection(db, 'clientPayments'), { key: S.payFor, amount, date, note, createdAt: Date.now() }), 'تم تسجيل الدفعة');
+  btn.disabled = false;
+  if (ok) { S.payFor = null; $('payForm').hidden = true; }
+});
+const nb = t => esc(t).replace(/ /g, '\u00a0');
+const lydn = n => lyd(n).replace(/ /g, '\u00a0');
+function invoiceHtml(o) {
+  const rows = o.rows.map((r, i) => `<tr><td class="n">${i + 1}</td><td>${nb(r.name)}</td><td class="a">${lydn(r.v)}</td></tr>`).join('');
+  const paid = o.showPaid ? `<div class="r"><span>المبلغ\u00a0المستلم</span><b>${lydn(o.paid)}</b></div><div class="r due"><span>المتبقي</span><b>${lydn(Math.max(0, o.total - o.paid))}</b></div>` : '';
+  return `<div class="inv"><div class="inv-top"><div class="inv-title"><h1>فاتورة</h1>` +
+    (o.no ? `<div class="mt"><span>رقم\u00a0الفاتورة</span><b dir="ltr">${esc(o.no)}</b></div>` : '') + `<div class="mt"><span>التاريخ</span><b dir="ltr">${esc(o.date)}</b></div></div><img class="inv-logo" src="logo.png" alt="Acacia"></div>` +
+    `<div class="inv-to"><span>السيد\u00a0/\u00a0السادة</span><b>${nb(o.name)}</b></div>` +
+    `<table class="inv-t"><thead><tr><th>#</th><th>المشروع</th><th>التكلفة</th></tr></thead><tbody>${rows}</tbody></table>` +
+    `<div class="inv-sum"><div class="r tot"><span>إجمالي\u00a0التكلفة</span><b>${lydn(o.total)}</b></div>${paid}</div>` +
+    `<p class="inv-foot">شكراً\u00a0لتعاملكم\u00a0معنا</p></div>`;
+}
+function openInvoice(key) {
+  const list = clientProjectsByKey(key).filter(valOf).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+  S.inv = { key, list, ids: new Set(list.map(p => p.id)) };
+  $('invClient').textContent = clientNameByKey(key);
+  $('invNo').value = ''; $('invDate').value = todayStr(); $('invPaid').checked = receivedOf(key) > 0;
+  $('invPick').innerHTML = list.length
+    ? list.map(p => `<label><input type="checkbox" data-inv="${esc(p.id)}" checked><span>${esc(p.name || '')} — ${lyd(valOf(p))}</span></label>`).join('')
+    : '<p class="muted">لا توجد مشاريع لها قيمة مسجلة لهذا الزبون. أدخل قيمة المشروع من تعديل المشروع.</p>';
+  $('invModal').hidden = false; document.body.style.overflow = 'hidden'; paintInvoice();
+}
+function closeInvoice() { S.inv = null; $('invModal').hidden = true; document.body.style.overflow = ''; }
+function paintInvoice() {
+  if (!S.inv) return;
+  const rows = S.inv.list.filter(p => S.inv.ids.has(p.id)).map(p => ({ name: p.name || '', v: valOf(p) }));
+  const total = rows.reduce((a, r) => a + r.v, 0), paid = receivedOf(S.inv.key);
+  $('invPreview').innerHTML = invoiceHtml({ name: clientNameByKey(S.inv.key), no: $('invNo').value.trim(), date: ($('invDate').value || todayStr()).replace(/-/g, '/'), rows, total, paid, showPaid: $('invPaid').checked && paid > 0 });
+  $('btnInvPdf').disabled = $('btnInvShare').disabled = !rows.length;
+}
+['invNo', 'invDate', 'invPaid'].forEach(id => $(id).addEventListener('input', paintInvoice));
+$('invPick').addEventListener('change', e => { const id = e.target.dataset && e.target.dataset.inv; if (!id || !S.inv) return; e.target.checked ? S.inv.ids.add(id) : S.inv.ids.delete(id); paintInvoice(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.inv) closeInvoice(); });
+function loadH2P() {
+  return new Promise((res, rej) => {
+    if (window.html2pdf) return res();
+    const sc = document.createElement('script'); sc.src = 'vendor/html2pdf.bundle.min.js'; sc.onload = res; sc.onerror = () => rej(new Error('تعذر تحميل مولّد PDF'));
+    document.head.appendChild(sc);
+  });
+}
+async function invoiceBlob() {
+  await loadH2P(); try { await document.fonts.ready; } catch (e) { }
+  const el = $('invPreview').firstElementChild;
+  return window.html2pdf().set({
+    margin: [8, 8, 8, 8], image: { type: 'jpeg', quality: 0.98 }, html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0, windowHeight: 6000 },
+    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }, pagebreak: { mode: ['css', 'legacy'], avoid: ['tr', '.inv-sum'] }
+  }).from(el).outputPdf('blob');
+}
+async function invoiceDeliver(share) {
+  if (!S.inv) return;
+  const b1 = $('btnInvPdf'), b2 = $('btnInvShare'), t1 = b1.textContent, t2 = b2.textContent;
+  b1.disabled = b2.disabled = true; (share ? b2 : b1).textContent = 'جارٍ التجهيز…';
+  try {
+    const blob = await invoiceBlob();
+    const fname = ('فاتورة-' + clientNameByKey(S.inv.key) + '-' + ($('invDate').value || todayStr()) + '.pdf').replace(/[\\/:*?"<>|]+/g, ' ');
+    const file = new File([blob], fname, { type: 'application/pdf' });
+    if (share && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: fname }); } catch (e) { if (e && e.name !== 'AbortError') throw e; }
+    } else {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fname; document.body.appendChild(a); a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+      if (share) toast('المشاركة غير مدعومة على هذا الجهاز، تم تنزيل الملف');
+    }
+  } catch (e) { console.error(e); toast('تعذر إنشاء الملف: ' + (e.message || e), true); }
+  b1.textContent = t1; b2.textContent = t2; b1.disabled = b2.disabled = !(S.inv && S.inv.ids.size);
+}
 
 // ---------- push notifications ----------
 const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -492,7 +595,7 @@ document.addEventListener('focusout', () => { if (S.pending) { S.pending = false
 function stopSubs() { S.subs.forEach(u => { try { u(); } catch (e) { } }); S.subs = []; }
 function resetState() {
   stopSubs();
-  Object.assign(S, { uid: null, manager: false, me: null, projects: [], staff: [], pLoaded: false, sLoaded: false, tab: 'projects', fStaff: 'all', fStatus: 'active', editing: null, confirmDel: null, confirmStaff: null, confirmPay: null, revEdit: {}, clients: [], editingClient: null, confirmClient: null, collapsed: {}, colorPick: null, noteEdit: {}, drafts: {}, fin: {} });
+  Object.assign(S, { uid: null, manager: false, me: null, projects: [], staff: [], pLoaded: false, sLoaded: false, tab: 'projects', fStaff: 'all', fStatus: 'active', editing: null, confirmDel: null, confirmStaff: null, confirmPay: null, revEdit: {}, clients: [], editingClient: null, confirmClient: null, collapsed: {}, colorPick: null, noteEdit: {}, drafts: {}, fin: {}, pay: [], payFor: null, confirmCPay: null, inv: null });
   closeForm();
 }
 function startApp() {
@@ -504,6 +607,9 @@ function startApp() {
   if (S.manager) {
     S.subs.push(onSnapshot(collection(db, 'projects'), snap => { S.projects = mapDocs(snap); S.pLoaded = true; render(); }, onErr));
     paintPush();
+    S.subs.push(onSnapshot(collection(db, 'clientPayments'), snap => {
+      S.pay = snap.docs.map(d => ({ id: d.id, ...d.data() })); render();
+    }, e => console.error(e)));
     S.subs.push(onSnapshot(collection(db, 'finance'), snap => {
       S.fin = {}; snap.docs.forEach(d => { S.fin[d.id] = d.data(); }); render();
     }, e => console.error(e)));
@@ -587,7 +693,23 @@ document.addEventListener('click', e => {
     case 'client-cancel': S.editingClient = null; $('clientForm').reset(); $('clientFormTitle').textContent = 'إضافة زبون'; break;
     case 'client-del': S.confirmClient = id; render(); break;
     case 'client-no': S.confirmClient = null; render(); break;
-    case 'client-yes': S.confirmClient = null; run(() => deleteDoc(doc(db, 'clients', id)), 'تم حذف الزبون (مشاريعه الحالية تحتفظ بملاحظاته)'); break;
+    case 'client-yes': {
+      S.confirmClient = null; const cc = S.clients.find(x => x.id === id);
+      run(async () => {
+        const pays = payOf('c:' + id);
+        if (cc && pays.length) { const b = writeBatch(db); pays.forEach(x => b.update(doc(db, 'clientPayments', x.id), { key: 'u:' + ((cc.name || '').trim() || '—') })); await b.commit(); }
+        await deleteDoc(doc(db, 'clients', id));
+      }, 'تم حذف الزبون (مشاريعه ودفعاته تبقى تحت اسمه)'); break;
+    }
+    case 'cpay-open': S.payFor = id; $('payClient').textContent = clientNameByKey(id); $('pDate').value = todayStr(); $('pAmt').value = ''; $('pNote').value = ''; $('payForm').hidden = false; $('payForm').scrollIntoView({ behavior: 'smooth', block: 'start' }); $('pAmt').focus({ preventScroll: true }); break;
+    case 'cpay-cancel': S.payFor = null; $('payForm').hidden = true; break;
+    case 'cpay-del': S.confirmCPay = id; render(); break;
+    case 'cpay-del-no': S.confirmCPay = null; render(); break;
+    case 'cpay-del-yes': S.confirmCPay = null; run(() => deleteDoc(doc(db, 'clientPayments', id)), 'تم حذف الدفعة'); render(); break;
+    case 'inv-open': openInvoice(id); break;
+    case 'inv-close': closeInvoice(); break;
+    case 'inv-pdf': invoiceDeliver(false); break;
+    case 'inv-share': invoiceDeliver(true); break;
     case 'staff-del': S.confirmStaff = id; render(); break;
     case 'staff-no': S.confirmStaff = null; render(); break;
     case 'staff-reset': {
