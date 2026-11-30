@@ -251,8 +251,8 @@ div.rev textarea{color:var(--ink)}
 .lt-ok{color:#0f766e}
 
 .figs.two{grid-template-columns:1fr 1fr}
-.fig.due{background:#F3AC55;color:#111}
-.fig.due span{color:#111;opacity:.8}
+.fig.due{background:#EE5965;color:#fff}
+.fig.due span{color:#fff;opacity:.92}
 .fig.paid{background:#0F766E;color:#fff}
 .fig.paid span{color:#fff;opacity:.85}
 .cl-acts{display:flex;gap:8px;flex-wrap:wrap}
