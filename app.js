@@ -18,7 +18,7 @@ const PALETTE_NAMES = ['أزرق', 'أخضر', 'برتقالي', 'بنفسجي',
 const S = {
   uid: null, manager: false, me: null, projects: [], staff: [], pLoaded: false, sLoaded: false,
   tab: 'projects', fStaff: 'all', fStatus: 'active', editing: null, confirmDel: null, confirmStaff: null, confirmPay: null, revEdit: {}, clients: [], editingClient: null, confirmClient: null, collapsed: {}, colorPick: null,
-  noteEdit: {}, drafts: {}, pending: false, subs: [], fin: {}, clOpen: {}, clInc: {}, pay: [], payFor: null, confirmCPay: null, inv: null
+  noteEdit: {}, drafts: {}, pending: false, subs: [], fin: {}, clOpen: {}, clInc: {}, clNote: {}, pay: [], payFor: null, confirmCPay: null, inv: null
 };
 
 const VAPID_PUBLIC = 'BHssSfFubIzJ3TxQElM-Z5lYClZGivvqJ9hgonsiob98uKWJc3ZNWFEorS-ofHXq0opuPOrt4w60rOhj_M8d3wQ';
@@ -340,6 +340,11 @@ function clientGroup(key, name, list, extra) {
   if (inc) h += `<div class="figs"><div class="fig"><span>إجمالي الدخل من الزبون</span><b>${lyd(t.value)}</b></div><div class="fig rem"><span>دخل المكتب</span><b>${lyd(t.office)}</b></div><div class="fig"><span>دخل الموظفين</span><b>${lyd(t.emp)}</b></div></div>` +
     (t.dv ? `<p class="muted fsub">من المشاريع المكتملة: قيمة ${lyd(t.dv)} · دخل المكتب ${lyd(t.dOffice)}</p>` : '') +
     (t.noValue ? `<p class="muted fsub">${t.noValue} مشروع بدون قيمة مسجلة (لا يدخل في الحساب).</p>` : '');
+  if (extra) {
+    const nOpen = !!S.clNote[key];
+    h += `<button class="gh inc-gh" data-act="toggle-cnote" data-id="${esc(key)}" aria-expanded="${nOpen}"><span class="gh-main"><b>ملاحظات الزبون الثابتة</b></span><span class="gh-arrow">${nOpen ? '▾' : '◂'}</span></button>`;
+    if (nOpen) h += extra;
+  }
   if (open) {
     const pays = payOf(key).sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0));
     if (pays.length) h += '<div class="cpays"><b class="muted">الدفعات المستلمة</b>' + pays.map(x => {
@@ -351,7 +356,7 @@ function clientGroup(key, name, list, extra) {
     }).join('') + '</div>';
   }
   if (open) h += `<div class="cp-list">${sorted.map(clientProj).join('') || '<p class="muted">ما فيه مشاريع لهذا الزبون بعد.</p>'}</div>`;
-  return h + (extra || '') + '</div>';
+  return h + '</div>';
 }
 function renderClients() {
   const cl = S.clients, el = $('clientList');
@@ -662,6 +667,7 @@ document.addEventListener('click', e => {
     case 'tab': S.tab = el.dataset.tab; render(); break;
     case 'color-pick': S.colorPick = S.colorPick === id ? null : id; render(); break;
     case 'set-color': S.colorPick = null; run(() => updateDoc(doc(db, 'users', id), { color: v }), 'تم تغيير اللون'); break;
+    case 'toggle-cnote': S.clNote[id || ''] = !S.clNote[id || '']; render(); break;
     case 'toggle-income': S.clInc[id || ''] = !S.clInc[id || '']; render(); break;
     case 'toggle-client': S.clOpen[id || ''] = !S.clOpen[id || '']; render(); break;
     case 'toggle-group': S.collapsed[id || ''] = !S.collapsed[id || '']; render(); break;
