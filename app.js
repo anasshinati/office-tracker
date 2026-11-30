@@ -73,13 +73,15 @@ function toEmail(u) {
   if (!/^[a-z0-9._-]{2,30}$/.test(u)) return null;
   return u + FAKE_DOMAIN;
 }
+const isSelf = id => !!(S.manager && id && id === S.uid);
 function colorOf(id) {
+  if (isSelf(id)) return '#434343';
   const i = S.staff.findIndex(x => x.id === id);
   if (i < 0) return '#64748b';
   const s = S.staff[i];
   return PALETTE.includes(s.color) ? s.color : PALETTE[i % PALETTE.length];
 }
-function staffName(id) { const s = S.staff.find(x => x.id === id); return s ? s.name : (id ? 'موظف محذوف' : 'بدون موظف'); }
+function staffName(id) { if (isSelf(id)) return 'أنا (المدير)'; const s = S.staff.find(x => x.id === id); return s ? s.name : (id ? 'موظف محذوف' : 'بدون موظف'); }
 function parseD(s) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; }
 function dayWord(n) { return n === 2 ? 'يومين' : (n >= 3 && n <= 10 ? n + ' أيام' : n + ' يوم'); }
 function dueInfo(p) {
@@ -159,7 +161,7 @@ function card(p, mode) {
     h += `<div class="dur">مدة الإنجاز: <b>${days === 0 ? 'في نفس اليوم' : dayWord(days)}</b> <span>(من ${c.getDate()} ${MONTHS[c.getMonth()]} إلى ${e.getDate()} ${MONTHS[e.getMonth()]})</span></div>`;
   }
   if (feeOf(p)) h += `<div class="fee"><span>${mode === 'm' ? 'الأتعاب' : 'أتعابك'}</span><b>${lyd(feeOf(p))}</b><i class="pd ${p.paid ? 'yes' : 'no'}">${p.paid ? 'مسددة' : 'غير مسددة'}</i></div>`;
-  if (mode === 'm' && valOf(p)) h += `<div class="fee fin"><span>قيمة المشروع</span><b>${lyd(valOf(p))}</b><i class="pd">الموظف ${fmt(pctOf(p))}% · المكتب ${lyd(valOf(p) - feeOf(p))}</i></div>`;
+  if (mode === 'm' && valOf(p)) h += `<div class="fee fin"><span>قيمة المشروع</span><b>${lyd(valOf(p))}</b><i class="pd">${isSelf(p.assignee) ? 'تنفيذ المدير · كامل القيمة للمكتب' : 'الموظف ' + fmt(pctOf(p)) + '% · المكتب ' + lyd(valOf(p) - feeOf(p))}</i></div>`;
   if (st === 'revision') {
     if (mode === 'm' && S.revEdit[p.id]) {
       const rv = S.drafts['r' + p.id] != null ? S.drafts['r' + p.id] : (p.revisionNote || '');
@@ -227,6 +229,7 @@ function renderManager() {
     const n = P.filter(p => p.assignee === s.id && isActive(p)).length;
     chips += `<button class="chip" data-act="fstaff" data-v="${esc(s.id)}" aria-pressed="${S.fStaff === s.id}">${esc(s.name)}<i>${n}</i></button>`;
   });
+  { const n = P.filter(p => isSelf(p.assignee) && isActive(p)).length; chips += `<button class="chip" data-act="fstaff" data-v="${esc(S.uid)}" aria-pressed="${S.fStaff === S.uid}">أنا<i>${n}</i></button>`; }
   $('staffChips').innerHTML = chips;
   const base = S.fStaff === 'all' ? P : P.filter(p => p.assignee === S.fStaff);
   statusChips(base, $('statusChips'));
@@ -321,7 +324,9 @@ function clientProj(p) {
   }
   const v = valOf(p);
   const money = v
-    ? `<div class="cp-m"><span>التكلفة <b>${lyd(v)}</b></span><span>${esc(staff ? staff.name : 'الموظف')} ${fmt(pctOf(p))}% <b>${lyd(feeOf(p))}</b></span><span>المكتب <b>${lyd(v - feeOf(p))}</b></span></div>`
+    ? (isSelf(p.assignee)
+      ? `<div class="cp-m"><span>التكلفة <b>${lyd(v)}</b></span><span>تنفيذ المدير</span><span>المكتب <b>${lyd(v)}</b></span></div>`
+      : `<div class="cp-m"><span>التكلفة <b>${lyd(v)}</b></span><span>${esc(staff ? staff.name : 'الموظف')} ${fmt(pctOf(p))}% <b>${lyd(feeOf(p))}</b></span><span>المكتب <b>${lyd(v - feeOf(p))}</b></span></div>`)
     : '<div class="cp-m"><span class="muted">لم تُسجَّل قيمة لهذا المشروع</span></div>';
   return `<div class="cp"><div class="cp-h"><b>${esc(p.name || '')}</b><span class="badge">${esc(st)}</span></div>` +
     `<div class="cp-d"><span>استلام: <b>${recv}</b></span><span>تسليم: <b>${esc(deliv)}</b></span>${late}</div>${money}</div>`;
@@ -392,7 +397,7 @@ function fillClients() {
 }
 function fillAssignee() {
   const sel = $('fAssignee'), cur = sel.value;
-  sel.innerHTML = '<option value="">— بدون موظف —</option>' + S.staff.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
+  sel.innerHTML = '<option value="">— بدون موظف —</option>' + S.staff.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('') + `<option value="${esc(S.uid)}">أنا (المدير): أنفّذه بنفسي</option>`;
   sel.value = cur; if (sel.value !== cur) sel.value = '';
 }
 function openForm(p) {
@@ -821,8 +826,9 @@ $('projForm').addEventListener('submit', e => {
     due: $('fDue').value, priority: $('fPrio').value, link, notes: $('fNotes').value.trim(), updatedAt: Date.now()
   };
   const editing = S.editing, btn = $('btnSave');
-  const value = Math.max(0, parseFloat($('fValue').value) || 0), pct = Math.min(100, Math.max(0, parseFloat($('fPct').value) || 0));
-  if (value > 0 && !pct) { toast('اكتب نسبة الموظف من القيمة', true); $('fPct').focus(); return; }
+  const selfJob = isSelf(data.assignee);
+  const value = Math.max(0, parseFloat($('fValue').value) || 0), pct = selfJob ? 0 : Math.min(100, Math.max(0, parseFloat($('fPct').value) || 0));
+  if (!selfJob && value > 0 && !pct) { toast('اكتب نسبة الموظف من القيمة', true); $('fPct').focus(); return; }
   const old = editing !== 'new' ? S.projects.find(x => x.id === editing) : null;
   if (value > 0) data.fee = Math.round(value * pct * 10) / 1000;
   else data.fee = old && !S.fin[old.id] ? feeOf(old) : 0;
@@ -833,18 +839,22 @@ $('projForm').addEventListener('submit', e => {
     else if (S.fin[id]) await deleteDoc(doc(db, 'finance', id));
   };
   const job = editing === 'new'
-    ? async () => { const r = await addDoc(collection(db, 'projects'), { ...data, status: 'new', paid: false, createdAt: Date.now() }); await saveFin(r.id); if (data.assignee) notifyAssignee(data.assignee, name, data.due); }
-    : async () => { await updateDoc(doc(db, 'projects', editing), data); await saveFin(editing); if (data.assignee && (!old || old.assignee !== data.assignee)) notifyAssignee(data.assignee, name, data.due); };
+    ? async () => { const r = await addDoc(collection(db, 'projects'), { ...data, status: 'new', paid: false, createdAt: Date.now() }); await saveFin(r.id); if (data.assignee && !selfJob) notifyAssignee(data.assignee, name, data.due); }
+    : async () => { await updateDoc(doc(db, 'projects', editing), data); await saveFin(editing); if (data.assignee && !selfJob && (!old || old.assignee !== data.assignee)) notifyAssignee(data.assignee, name, data.due); };
   run(job, editing === 'new' ? 'تمت إضافة المشروع' : 'تم حفظ التعديل').then(ok => { btn.disabled = false; if (ok) closeForm(); });
 });
 
 $('fClientSel').addEventListener('change', fillClients);
 function finPrev() {
+  const selfJob = isSelf($('fAssignee').value);
+  $('fPct').parentElement.hidden = selfJob;
   const v = Math.max(0, parseFloat($('fValue').value) || 0), pc = Math.min(100, Math.max(0, parseFloat($('fPct').value) || 0));
   const fee = Math.round(v * pc * 10) / 1000;
+  if (selfJob) { $('finPrev').innerHTML = v ? `المشروع عليك أنت: كامل القيمة <b>${lyd(v)}</b> تضاف لإيراد المكتب` : ''; return; }
   $('finPrev').innerHTML = v && pc ? `أتعاب الموظف: <b>${lyd(fee)}</b> · إيراد المكتب: <b>${lyd(v - fee)}</b>` : '';
 }
 $('fValue').addEventListener('input', finPrev);
+$('fAssignee').addEventListener('change', finPrev);
 $('fPct').addEventListener('input', finPrev);
 try { S.lastPct = parseFloat(localStorage.getItem('lastPct')) || 0; } catch (x) { }
 $('clientForm').addEventListener('submit', async e => {
