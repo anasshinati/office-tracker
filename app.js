@@ -305,7 +305,7 @@ function renderReports() {
   const mn = MONTHS[S.rM] + ' ' + S.rY;
   const om = repCalc(P, S.rY, S.rM), oy = repCalc(P, S.rY, -1);
   const blk = r => `<div class="figs"><div class="fig"><span>إجمالي الدخل</span><b>${lyd(r.value)}</b></div><div class="fig"><span>دخل الموظفين</span><b>${lyd(r.emp)}</b></div><div class="fig rem"><span>صافي المكتب</span><b>${lyd(r.net)}</b></div></div><p class="muted fsub">${r.n} مشروع مُسلَّم</p>`;
-  const sec = (id, col, ch, title, body) => { const open = !!S.rOpen[id]; return `<div class="client-row" style="--gc:${col}"><button class="gh cl-gh" data-act="toggle-rep" data-id="${esc(id)}" aria-expanded="${open}">${ch ? `<span class="av" aria-hidden="true">${esc(ch)}</span>` : ''}<span class="gh-main"><b>${esc(title)}</b></span><span class="gh-arrow">${open ? '▾' : '◂'}</span></button>${open ? body : ''}</div>`; };
+  const sec = (id, col, ch, title, body) => { const open = !!S.rOpen[id]; return `<div class="client-row" style="--gc:${col}"><button class="gh cl-gh" data-act="toggle-rep" data-id="${esc(id)}" aria-expanded="${open}">${ch ? `<span class="av" aria-hidden="true">${esc(ch)}</span>` : ''}<span class="gh-main"><b>${esc(title)}</b></span><span class="gh-arrow">${open ? '▾' : '◂'}</span></button>${open ? body + `<button class="btn small primary rep-pdf" data-act="rep-pdf" data-id="${esc(id)}">تحميل PDF</button>` : ''}</div>`; };
   let h = `<div class="panel rep-pick"><label>الشهر<select id="repM">${ms}</select></label><label>السنة<select id="repY">${ys}</select></label></div>`;
   h += `<h2 class="rep-h">تقرير المكتب</h2>`;
   h += sec('o-m', '#434343', '', mn, blk(om));
@@ -560,6 +560,57 @@ async function invoiceDeliver(share) {
   b1.textContent = t1; b2.textContent = t2; b1.disabled = b2.disabled = !(S.inv && S.inv.ids.size);
 }
 
+// ---------- reports PDF ----------
+function repDoc(id) {
+  const P = S.projects, y = S.rY, m = S.rM, mn = MONTHS[m] + ' ' + y;
+  const dl = (list, mm) => list.filter(p => { if (p.status !== 'done' || !p.doneAt) return false; const t = new Date(p.doneAt); return t.getFullYear() === y && (mm < 0 || t.getMonth() === mm); }).sort((a, b) => a.doneAt - b.doneAt);
+  const sum = rows => `<div class="inv-sum">${rows.map((r, i) => `<div class="r${i === rows.length - 1 ? ' tot' : ''}"><span>${nb(r[0])}</span><b>${lydn(r[1])}</b></div>`).join('')}</div>`;
+  const tbl = (head, rows) => `<table class="inv-t"><thead><tr>${head.map(h => `<th>${nb(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((c, i) => `<td${i ? ' class="a"' : ''}>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  const none = '<p class="muted">' + nb('لا توجد مشاريع مُسلَّمة.') + '</p>';
+  const months = (list, fn, head) => { const rows = []; for (let i = 0; i < 12; i++) { const r = dl(list, i); if (r.length) rows.push([nb(MONTHS[i])].concat(fn(r))); } return rows.length ? tbl(head, rows) : none; };
+  const dt = p => { const d = new Date(p.doneAt); return d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate(); };
+  let title, sub, file, body = '';
+  if (id === 'o-m' || id === 'o-y') {
+    const mo = id === 'o-m', list = dl(P, mo ? m : -1), r = repCalc(P, y, mo ? m : -1);
+    title = 'تقرير المكتب'; sub = mo ? mn : 'سنة ' + y; file = 'تقرير-المكتب-' + (mo ? MONTHS[m] + '-' : 'سنة-') + y;
+    body += sum([['إجمالي الدخل', r.value], ['دخل الموظفين', r.emp], ['صافي المكتب', r.net]]) + `<p class="muted">${r.n}\u00a0مشروع\u00a0مُسلَّم</p>`;
+    if (mo) body += list.length ? tbl(['المشروع', 'الزبون', 'الموظف', 'الإجمالي', 'الموظف', 'الصافي'], list.map(p => [nb(p.name || ''), nb(p.client || ''), nb(isSelf(p.assignee) ? 'المدير' : staffName(p.assignee)), lydn(valOf(p)), lydn(feeOf(p)), lydn(valOf(p) - feeOf(p))])) : none;
+    else body += months(P, r2 => [lydn(r2.reduce((a, p) => a + valOf(p), 0)), lydn(r2.reduce((a, p) => a + feeOf(p), 0)), lydn(r2.reduce((a, p) => a + valOf(p) - feeOf(p), 0))], ['الشهر', 'الإجمالي', 'الموظفون', 'الصافي']);
+  } else {
+    const eid = id.slice(2), self = isSelf(eid), mine = P.filter(p => p.assignee === eid), inc = p => self ? valOf(p) : feeOf(p);
+    const a = repCalc(mine, y, m), b = repCalc(mine, y, -1), lm = dl(mine, m);
+    title = 'تقرير ' + (self ? 'المدير' : staffName(eid)); sub = mn + ' · سنة ' + y; file = 'تقرير-' + (self ? 'المدير' : staffName(eid)) + '-' + MONTHS[m] + '-' + y;
+    const label = self ? 'قيمة المشاريع' : 'دخل الموظف';
+    body += `<h3 class="rp-h">${nb(mn)}</h3>` + sum([[label, self ? a.value : a.emp]]) + `<p class="muted">${a.n}\u00a0مشروع\u00a0مُسلَّم</p>`;
+    body += lm.length ? tbl(['المشروع', 'الزبون', 'التسليم', label], lm.map(p => [nb(p.name || ''), nb(p.client || ''), dt(p), lydn(inc(p))])) : none;
+    body += `<h3 class="rp-h">${nb('سنة ' + y)}</h3>` + sum([[label, self ? b.value : b.emp]]) + `<p class="muted">${b.n}\u00a0مشروع\u00a0مُسلَّم</p>`;
+    body += months(mine, r2 => [String(r2.length), lydn(r2.reduce((x, p) => x + inc(p), 0))], ['الشهر', 'المشاريع', label]);
+  }
+  const html = `<div class="inv" style="width:720px"><div class="inv-top"><div class="inv-title"><h1>${nb(title)}</h1><div class="mt"><span>الفترة</span><b>${nb(sub)}</b></div><div class="mt"><span>التاريخ</span><b dir="ltr">${esc(todayStr().replace(/-/g, '/'))}</b></div></div><img class="inv-logo" src="logo.png" alt="Acacia"></div>${body}<p class="inv-foot">${nb('مكتب أكاسيا')}</p></div>`;
+  return { html, file };
+}
+async function repPdf(id, btn) {
+  const t0 = btn.textContent; btn.disabled = true; btn.textContent = 'جارٍ التجهيز…';
+  const host = document.createElement('div'); host.style.cssText = 'position:fixed;left:-10000px;top:0;width:720px;background:#fff';
+  try {
+    const d = repDoc(id); host.innerHTML = d.html; document.body.appendChild(host);
+    await loadH2P(); try { await document.fonts.ready; } catch (e) { }
+    const img = host.querySelector('img'); if (img && !img.complete) await new Promise(r => { img.onload = img.onerror = r; });
+    const blob = await window.html2pdf().set({
+      margin: [8, 8, 8, 8], image: { type: 'jpeg', quality: 0.98 }, html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0, windowHeight: 6000 },
+      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }, pagebreak: { mode: ['css', 'legacy'], avoid: ['tr', '.inv-sum'] }
+    }).from(host.firstElementChild).outputPdf('blob');
+    const fname = d.file.replace(/[\\/:*?"<>|]+/g, ' ') + '.pdf', file = new File([blob], fname, { type: 'application/pdf' });
+    if (navigator.canShare && navigator.canShare({ files: [file] }) && /Android|iPhone|iPad/i.test(navigator.userAgent)) {
+      try { await navigator.share({ files: [file], title: fname }); } catch (e) { if (e && e.name !== 'AbortError') throw e; }
+    } else {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fname; document.body.appendChild(a); a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+    }
+  } catch (e) { console.error(e); toast('تعذر إنشاء الملف: ' + (e.message || e), true); }
+  host.remove(); btn.textContent = t0; btn.disabled = false;
+}
+
 // ---------- push notifications ----------
 const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -719,6 +770,7 @@ document.addEventListener('click', e => {
     case 'set-color': S.colorPick = null; run(() => updateDoc(doc(db, 'users', id), { color: v }), 'تم تغيير اللون'); break;
     case 'toggle-cnote': S.clNote[id || ''] = !S.clNote[id || '']; render(); break;
     case 'toggle-income': S.clInc[id || ''] = !S.clInc[id || '']; render(); break;
+    case 'rep-pdf': repPdf(id, el); break;
     case 'toggle-rep': S.rOpen[id || ''] = !S.rOpen[id || '']; render(); break;
     case 'toggle-client': S.clOpen[id || ''] = !S.clOpen[id || '']; render(); break;
     case 'toggle-group': S.collapsed[id || ''] = !S.collapsed[id || '']; render(); break;

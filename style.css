@@ -318,3 +318,7 @@ div.rev textarea{color:var(--ink)}
 .rep-h{font-size:15px;margin:14px 4px 8px}
 #reports .client-row{margin-bottom:10px}
 #reports .client-row:has(.cl-gh[aria-expanded="false"]){padding-bottom:0}
+
+.rep-pdf{margin:0 14px;align-self:flex-start}
+.rp-h{margin:18px 0 6px;font-size:1.05rem}
+.inv .muted{color:#666}
