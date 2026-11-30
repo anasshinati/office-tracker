@@ -1,10 +1,10 @@
 @font-face{font-family:'DIN Next Arabic';src:url('fonts/din-next-arabic.woff2') format('woff2');font-weight:400;font-style:normal;font-display:swap}
 /* Layout: single narrow column (phone first). Manager: tabs > stats > filters > project rows. Employee: own projects only, sorted by due date. */
 :root{
-  --bg:#ffffff; --surface:#ffffff; --ink:#111111; --muted:#5c5c5c; --line:#d9d9d9;
-  --accent:#111111; --accent-ink:#ffffff; --danger:#b3261e; --field:#f4f4f4;
+  --bg:#ffffff; --surface:#ffffff; --ink:#434343; --muted:#5c5c5c; --line:#d9d9d9;
+  --accent:#434343; --accent-ink:#ffffff; --danger:#b3261e; --field:#f4f4f4;
   --s-new-fg:#4a4a4a; --s-new-bg:#e8e8e8;
-  --s-doing-fg:#ffffff; --s-doing-bg:#111111;
+  --s-doing-fg:#ffffff; --s-doing-bg:#434343;
   --s-review-fg:#7a4f00; --s-review-bg:#faebc8;
   --s-done-fg:#1b6340; --s-done-bg:#d6eee0;
   --hot-fg:#b4330b; --hot-bg:#fde1d6;
@@ -13,9 +13,9 @@
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --bg:#1f1f1f; --surface:#2a2a2a; --ink:#f2f2f2; --muted:#a3a3a3; --line:#424242;
-  --accent:#f5f5f5; --accent-ink:#111111; --danger:#ff8a80; --field:#333333;
+  --accent:#f5f5f5; --accent-ink:#434343; --danger:#ff8a80; --field:#333333;
   --s-new-fg:#cfcfcf; --s-new-bg:#3a3a3a;
-  --s-doing-fg:#111111; --s-doing-bg:#f2f2f2;
+  --s-doing-fg:#434343; --s-doing-bg:#f2f2f2;
   --s-review-fg:#f3c76b; --s-review-bg:#4a3a14;
   --s-done-fg:#84d4a6; --s-done-bg:#183d2a;
   --hot-fg:#ff9b7a; --hot-bg:#4d2216;
@@ -23,9 +23,9 @@
   color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#1f1f1f; --surface:#2a2a2a; --ink:#f2f2f2; --muted:#a3a3a3; --line:#424242;
-  --accent:#f5f5f5; --accent-ink:#111111; --danger:#ff8a80; --field:#333333;
+  --accent:#f5f5f5; --accent-ink:#434343; --danger:#ff8a80; --field:#333333;
   --s-new-fg:#cfcfcf; --s-new-bg:#3a3a3a;
-  --s-doing-fg:#111111; --s-doing-bg:#f2f2f2;
+  --s-doing-fg:#434343; --s-doing-bg:#f2f2f2;
   --s-review-fg:#f3c76b; --s-review-bg:#4a3a14;
   --s-done-fg:#84d4a6; --s-done-bg:#183d2a;
   --hot-fg:#ff9b7a; --hot-bg:#4d2216;
@@ -269,26 +269,26 @@ div.rev textarea{color:var(--ink)}
 .inv-pick input,.inv-opt input{width:18px;height:18px;flex:none}
 .inv-preview{margin:14px 0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 /* الفاتورة: ألوان ثابتة (ورقية) بغض النظر عن الوضع الليلي */
-.inv{background:#fff;color:#111;padding:28px 26px;font-size:15px;line-height:1.7}
-.inv-top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;border-bottom:2px solid #111;padding-bottom:14px}
+.inv{background:#fff;color:#434343;padding:28px 26px;font-size:15px;line-height:1.7}
+.inv-top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;border-bottom:2px solid #434343;padding-bottom:14px}
 .inv-logo{height:72px;width:auto;filter:none!important}
 .inv-title{text-align:start}
 .inv-title .mt{display:flex;gap:10px;font-size:.92rem}
 .inv-title .mt span{color:#666}
-.inv-title h1{margin:0 0 4px;font-size:1.7rem;color:#111}
+.inv-title h1{margin:0 0 4px;font-size:1.7rem;color:#434343}
 .inv-to{margin:18px 0 12px;display:flex;flex-direction:column}
 .inv-to span{color:#666;font-size:.85rem}
 .inv-to b{font-size:1.15rem}
 .inv-t{width:100%;border-collapse:collapse;margin-top:6px}
-.inv-t th{background:#111;color:#fff;padding:8px 10px;text-align:start;font-size:.9rem}
+.inv-t th{background:#434343;color:#fff;padding:8px 10px;text-align:start;font-size:.9rem}
 .inv-t td{padding:9px 10px;border-bottom:1px solid #ddd;vertical-align:top}
 .inv-t .n{width:40px;color:#666}
 .inv-t .a{text-align:end;white-space:nowrap;font-variant-numeric:tabular-nums}
 .inv-t th:last-child{text-align:end}
 .inv-sum{margin-top:14px;margin-inline-start:auto;width:min(100%,320px);display:flex;flex-direction:column;gap:4px}
 .inv-sum .r{display:flex;justify-content:space-between;gap:12px;padding:6px 10px}
-.inv-sum .r.tot{background:#111;color:#fff;font-size:1.05rem}
-.inv-sum .r.due{border:1.5px solid #111;font-weight:700}
+.inv-sum .r.tot{background:#434343;color:#fff;font-size:1.05rem}
+.inv-sum .r.due{border:1.5px solid #434343;font-weight:700}
 .inv-foot{margin:26px 0 0;text-align:center;color:#666;font-size:.9rem}
 
 .inc-gh{min-height:44px;padding:6px 14px}
