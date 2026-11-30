@@ -328,10 +328,12 @@ function clientProj(p) {
 }
 const payOf = key => S.pay.filter(x => x.key === key);
 const receivedOf = key => payOf(key).reduce((a, x) => a + (Number(x.amount) || 0), 0);
+const CL_COLORS = PALETTE.filter(c => c !== '#0f766e');
+function clientColor(key) { let h = 0; for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return CL_COLORS[h % CL_COLORS.length]; }
 function clientGroup(key, name, list, extra) {
   const t = clientTotals(list), open = !!S.clOpen[key], inc = !!S.clInc[key];
   const sorted = list.slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-  let h = `<div class="client-row"><button class="gh cl-gh" data-act="toggle-client" data-id="${esc(key)}" aria-expanded="${open}"><span class="gh-main"><b>${esc(name)}</b><span class="muted">${t.n} مشروع${t.delivered ? ' · سُلّم ' + t.delivered : ''}${t.late ? ' · متأخر ' + t.late : ''}</span></span><span class="gh-arrow">${open ? '▾' : '◂'}</span></button>` +
+  let h = `<div class="client-row" style="--gc:${clientColor(key)}"><button class="gh cl-gh" data-act="toggle-client" data-id="${esc(key)}" aria-expanded="${open}"><span class="av" aria-hidden="true">${esc(String(name).trim().charAt(0))}</span><span class="gh-main"><b>${esc(name)}</b><small>${t.n} مشروع${t.delivered ? ' · سُلّم ' + t.delivered : ''}${t.late ? ' · <i class="lt">' + t.late + ' متأخر</i>' : ''}</small></span><span class="gh-arrow">${open ? '▾' : '◂'}</span></button>` +
     `<div class="figs two"><div class="fig paid"><span>المسدَّد من الزبون</span><b>${lyd(receivedOf(key))}</b></div><div class="fig due"><span>المتبقي على الزبون</span><b>${lyd(Math.max(0, t.value - receivedOf(key)))}</b></div></div>` +
     (receivedOf(key) > t.value && t.value ? `<p class="muted fsub">المبلغ المسدَّد أكثر من قيمة المشاريع بـ ${lyd(receivedOf(key) - t.value)}.</p>` : '') +
     `<div class="cl-acts"><button class="btn small primary" data-act="cpay-open" data-id="${esc(key)}">+ تسجيل دفعة</button><button class="btn small" data-act="inv-open" data-id="${esc(key)}">فاتورة PDF</button></div>` +

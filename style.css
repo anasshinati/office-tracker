@@ -292,3 +292,14 @@ div.rev textarea{color:var(--ink)}
 .inv-foot{margin:26px 0 0;text-align:center;color:#666;font-size:.9rem}
 
 .inc-gh{min-height:44px;padding:6px 14px}
+
+.client-row{border:2px solid var(--gc,var(--line));border-radius:14px;padding:0 0 14px;overflow:hidden;gap:10px}
+.client-row>*:not(.cl-gh){margin-inline:14px}
+.client-row .cl-gh{background:var(--gc);border:0;border-radius:0;color:#fff;min-height:68px;width:100%}
+.client-row .cl-gh:hover{filter:brightness(1.08)}
+.client-row .cl-gh .av{background:rgba(255,255,255,.25);color:#fff}
+.client-row .cl-gh small{color:rgba(255,255,255,.92);display:block}
+.client-row .cl-gh .lt{background:#fff;color:var(--danger);padding:0 8px;border-radius:99px;font-style:normal}
+.client-row .cl-gh .gh-arrow{color:#fff}
+.client-row .inc-gh{background:var(--field);border:1px solid var(--line);border-radius:10px;width:auto;min-height:44px;color:var(--ink)}
+.client-row .inc-gh .gh-arrow{color:var(--muted)}
