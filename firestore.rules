@@ -7,6 +7,8 @@ service cloud.firestore {
     function isManager() {
       return signedIn() && exists(adminDoc()) && get(adminDoc()).data.uid == request.auth.uid;
     }
+    // حساب التذكير (Cron على الاستضافة): قراءة فقط للمشاريع واشتراكات الإشعارات
+    function isCron() { return signedIn() && request.auth.token.email == 'reminder.bot@aca.ly'; }
     function isStaff() {
       return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
     }
@@ -37,7 +39,7 @@ service cloud.firestore {
 
     // اشتراك الإشعارات: كل واحد يكتب اشتراكه، والمدير يقرأ الكل، والموظف يقرأ اشتراك المدير فقط
     match /push/{userId} {
-      allow read: if isManager() || (isStaff() && userId == get(adminDoc()).data.uid);
+      allow read: if isManager() || isCron() || (isStaff() && userId == get(adminDoc()).data.uid);
       allow create, update: if (isManager() || isStaff()) && request.auth.uid == userId;
       allow delete: if isManager() || (isStaff() && request.auth.uid == userId);
     }
@@ -48,7 +50,7 @@ service cloud.firestore {
     }
 
     match /projects/{projectId} {
-      allow read: if isManager() || (isStaff() && resource.data.assignee == request.auth.uid);
+      allow read: if isManager() || isCron() || (isStaff() && resource.data.assignee == request.auth.uid);
       allow create, delete: if isManager();
       allow update: if isManager() || (
         isStaff()

@@ -14,6 +14,6 @@ AddType text/javascript .js
 
 # منع الوصول لمجلد git وملفات الإعداد
 RedirectMatch 404 /\.git
-<FilesMatch "(\.(md|rules)$|^push-config|^push-lib)">
+<FilesMatch "(\.(md|rules)$|^push-config|^push-lib|^push-cron|^push-state)">
   Require all denied
 </FilesMatch>
