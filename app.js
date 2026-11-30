@@ -17,7 +17,7 @@ const PALETTE_NAMES = ['أزرق', 'أخضر', 'برتقالي', 'بنفسجي',
 
 const S = {
   uid: null, manager: false, me: null, projects: [], staff: [], pLoaded: false, sLoaded: false,
-  tab: 'projects', rM: new Date().getMonth(), rOpen: {}, rY: new Date().getFullYear(), fStaff: 'all', fStatus: 'active', editing: null, confirmDel: null, confirmStaff: null, confirmPay: null, revEdit: {}, clients: [], editingClient: null, confirmClient: null, collapsed: {}, colorPick: null,
+  tab: 'projects', rM: new Date().getMonth(), rOpen: {}, fSel: new Set(), fConfirm: null, fLast: null, rY: new Date().getFullYear(), fStaff: 'all', fStatus: 'active', editing: null, confirmDel: null, confirmStaff: null, confirmPay: null, revEdit: {}, clients: [], editingClient: null, confirmClient: null, collapsed: {}, colorPick: null,
   noteEdit: {}, drafts: {}, pending: false, subs: [], fin: {}, clOpen: {}, clInc: {}, clNote: {}, pay: [], payFor: null, confirmCPay: null, inv: null
 };
 
@@ -181,11 +181,6 @@ function card(p, mode) {
       ORDER.map(k => `<option value="${k}"${k === st ? ' selected' : ''}>${STATUS[k]}</option>`).join('') + '</select></label>';
     h += `<button class="btn small" data-act="edit" data-id="${esc(p.id)}">تعديل</button>`;
     if (st === 'revision' && !S.revEdit[p.id]) h += `<button class="btn small" data-act="rev-edit" data-id="${esc(p.id)}">${p.revisionNote ? 'تغيير نص التعديلات' : 'اكتب التعديلات'}</button>`;
-    if (feeOf(p)) {
-      if (p.paid) h += `<button class="btn small" data-act="unpay" data-id="${esc(p.id)}">إلغاء التسديد</button>`;
-      else if (S.confirmPay === p.id) h += `<button class="btn small primary" data-act="pay-yes" data-id="${esc(p.id)}">تأكيد: سُددت ${lyd(feeOf(p))}</button><button class="btn small" data-act="pay-no">إلغاء</button>`;
-      else h += `<button class="btn small primary" data-act="pay" data-id="${esc(p.id)}">تم تسديد القيمة</button>`;
-    }
     if (S.confirmDel === p.id) h += `<button class="btn small danger solid" data-act="del-yes" data-id="${esc(p.id)}">تأكيد الحذف</button><button class="btn small" data-act="del-no">إلغاء</button>`;
     else h += `<button class="btn small danger" data-act="del" data-id="${esc(p.id)}">حذف</button>`;
     h += '</div>';
@@ -210,6 +205,9 @@ function renderManager() {
   $('tabS').setAttribute('aria-selected', S.tab === 'staff');
   $('tabC').setAttribute('aria-selected', S.tab === 'clients');
   $('tabA').setAttribute('aria-selected', S.tab === 'accounts');
+  $('tabF').setAttribute('aria-selected', S.tab === 'finance');
+  $('paneFinance').hidden = S.tab !== 'finance';
+  renderFinance();
   $('tabR').setAttribute('aria-selected', S.tab === 'reports');
   $('paneReports').hidden = S.tab !== 'reports';
   renderReports();
@@ -524,6 +522,7 @@ function paintInvoice() {
 ['invNo', 'invDate', 'invPaid'].forEach(id => $(id).addEventListener('input', paintInvoice));
 $('invPick').addEventListener('change', e => { const id = e.target.dataset && e.target.dataset.inv; if (!id || !S.inv) return; e.target.checked ? S.inv.ids.add(id) : S.inv.ids.delete(id); paintInvoice(); });
 $('staffChips').addEventListener('change', e => { if (e.target && e.target.id === 'fStaffSel') { S.fStaff = e.target.value; render(); } });
+$('finance').addEventListener('change', e => { const id = e.target.dataset && e.target.dataset.fsel; if (!id) return; e.target.checked ? S.fSel.add(id) : S.fSel.delete(id); S.fConfirm = null; render(); });
 $('reports').addEventListener('change', e => { if (e.target.id === 'repM') S.rM = +e.target.value; else if (e.target.id === 'repY') S.rY = +e.target.value; else return; render(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.inv) closeInvoice(); });
 function loadH2P() {
@@ -589,11 +588,12 @@ function repDoc(id) {
   const html = `<div class="inv" style="width:720px"><div class="inv-top"><div class="inv-title"><h1>${nb(title)}</h1><div class="mt"><span>الفترة</span><b>${nb(sub)}</b></div><div class="mt"><span>التاريخ</span><b dir="ltr">${esc(todayStr().replace(/-/g, '/'))}</b></div></div><img class="inv-logo" src="logo.png" alt="Acacia"></div>${body}<p class="inv-foot">${nb('مكتب أكاسيا')}</p></div>`;
   return { html, file };
 }
-async function repPdf(id, btn) {
+async function repPdf(id, btn) { return htmlPdf(() => repDoc(id), btn); }
+async function htmlPdf(mk, btn) {
   const t0 = btn.textContent; btn.disabled = true; btn.textContent = 'جارٍ التجهيز…';
   const host = document.createElement('div'); host.style.cssText = 'position:fixed;left:-10000px;top:0;width:720px;background:#fff';
   try {
-    const d = repDoc(id); host.innerHTML = d.html; document.body.appendChild(host);
+    const d = mk(); host.innerHTML = d.html; document.body.appendChild(host);
     await loadH2P(); try { await document.fonts.ready; } catch (e) { }
     const img = host.querySelector('img'); if (img && !img.complete) await new Promise(r => { img.onload = img.onerror = r; });
     const blob = await window.html2pdf().set({
@@ -609,6 +609,58 @@ async function repPdf(id, btn) {
     }
   } catch (e) { console.error(e); toast('تعذر إنشاء الملف: ' + (e.message || e), true); }
   host.remove(); btn.textContent = t0; btn.disabled = false;
+}
+
+// ---------- finance: paying employee fees ----------
+const dstr = ms => { const d = new Date(ms); return d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate(); };
+const batchKey = p => String(p.payBatch || ('d' + dstr(p.paidAt || 0)));
+function payBatches(eid) {
+  const m = new Map();
+  S.projects.filter(p => p.assignee === eid && p.paid && feeOf(p)).forEach(p => { const k = batchKey(p); if (!m.has(k)) m.set(k, []); m.get(k).push(p); });
+  return [...m.entries()].map(([k, l]) => ({ k, list: l, at: Math.max(...l.map(p => p.paidAt || 0)), total: l.reduce((a, p) => a + feeOf(p), 0) })).sort((a, b) => b.at - a.at);
+}
+function receiptDoc(eid, list, at) {
+  const total = list.reduce((a, p) => a + feeOf(p), 0), name = staffName(eid);
+  const rows = list.map((p, i) => `<tr><td class="n">${i + 1}</td><td>${nb(p.name || '')}</td><td>${nb(p.client || '')}</td><td class="a">${lydn(feeOf(p))}</td></tr>`).join('');
+  const html = `<div class="inv" style="width:720px"><div class="inv-top"><div class="inv-title"><h1>${nb('سند تسديد أتعاب')}</h1><div class="mt"><span>التاريخ</span><b dir="ltr">${esc(dstr(at))}</b></div></div><img class="inv-logo" src="logo.png" alt="Acacia"></div>` +
+    `<div class="inv-to"><span>${nb('المستلم')}</span><b>${nb(name)}</b></div>` +
+    `<table class="inv-t"><thead><tr><th>#</th><th>${nb('المشروع')}</th><th>${nb('الزبون')}</th><th>${nb('الأتعاب')}</th></tr></thead><tbody>${rows}</tbody></table>` +
+    `<div class="inv-sum"><div class="r tot"><span>${nb('إجمالي المسدَّد')}</span><b>${lydn(total)}</b></div></div><p class="inv-foot">${nb('مكتب أكاسيا')}</p></div>`;
+  return { html, file: 'سند-تسديد-' + name + '-' + dstr(at).replace(/\//g, '-') };
+}
+function renderFinance() {
+  if (S.tab !== 'finance') return;
+  const open = id => !!S.rOpen[id];
+  const sec = (id, col, ch, title, sub, body) => `<div class="client-row" style="--gc:${col}"><button class="gh cl-gh" data-act="toggle-rep" data-id="${esc(id)}" aria-expanded="${open(id)}"><span class="av" aria-hidden="true">${esc(ch)}</span><span class="gh-main"><b>${esc(title)}</b><small>${sub}</small></span><span class="gh-arrow">${open(id) ? '▾' : '◂'}</span></button>${open(id) ? body : ''}</div>`;
+  let h = '';
+  S.staff.forEach(e => {
+    const due = S.projects.filter(p => p.assignee === e.id && !p.paid && feeOf(p)).sort((a, b) => (a.status === 'done' ? 0 : 1) - (b.status === 'done' ? 0 : 1) || (a.createdAt || 0) - (b.createdAt || 0));
+    const dueIds = new Set(due.map(p => p.id)); [...S.fSel].forEach(i => { if (!dueIds.has(i)) S.fSel.delete(i); });
+    const sel = due.filter(p => S.fSel.has(p.id)), selT = sel.reduce((a, p) => a + feeOf(p), 0), dueT = due.reduce((a, p) => a + feeOf(p), 0);
+    const bt = payBatches(e.id);
+    let body = '';
+    if (S.fLast && S.fLast.eid === e.id) body += `<div class="fin-ok"><span>${esc('تم تسجيل التسديد: ' + lyd(S.fLast.total))}</span><button class="btn small primary" data-act="rcpt" data-id="${esc(e.id)}" data-b="${esc(S.fLast.k)}">طباعة سند PDF</button></div>`;
+    body += due.length ? `<div class="fin-sel"><button class="btn small" data-act="fsel-all" data-id="${esc(e.id)}">${sel.length === due.length ? 'إلغاء تحديد الكل' : 'تحديد الكل'}</button></div>` +
+      due.map(p => `<label class="fin-row"><input type="checkbox" data-fsel="${esc(p.id)}"${S.fSel.has(p.id) ? ' checked' : ''}><span class="fr-main"><b>${esc(p.name || '')}</b><small>${esc(p.client || 'بدون زبون')}${p.status === 'done' ? '' : ' · لم يُسلَّم بعد'}</small></span><span class="fr-amt">${lyd(feeOf(p))}</span></label>`).join('') +
+      `<div class="fin-bar"><span>المحدد <b>${sel.length}</b> · ${lyd(selT)}</span>` +
+      (S.fConfirm === e.id ? `<button class="btn small primary" data-act="fpay-yes" data-id="${esc(e.id)}">تأكيد: سُدد ${lyd(selT)}</button><button class="btn small" data-act="fpay-no">إلغاء</button>` : `<button class="btn small primary" data-act="fpay" data-id="${esc(e.id)}"${sel.length ? '' : ' disabled'}>تم التسديد</button>`) + `</div>`
+      : '<p class="muted fsub">لا توجد أتعاب مستحقة.</p>';
+    if (bt.length) {
+      const ho = open('h-' + e.id);
+      body += `<button class="fin-hist" data-act="toggle-rep" data-id="${esc('h-' + e.id)}" aria-expanded="${ho}">${ho ? '▾' : '◂'} سجل التسديد (${bt.length})</button>`;
+      if (ho) body += bt.map(b => `<div class="fin-b"><div class="fin-bh"><b>${esc(dstr(b.at))}</b><span>${lyd(b.total)}</span></div>${b.list.map(p => `<div class="fin-bl"><span>${esc(p.name || '')} <small>${esc(p.client || '')}</small></span><i>${lyd(feeOf(p))}</i></div>`).join('')}<div class="fin-ba"><button class="btn small" data-act="rcpt" data-id="${esc(e.id)}" data-b="${esc(b.k)}">PDF</button>${S.fConfirm === 'u' + b.k ? `<button class="btn small danger solid" data-act="funpay-yes" data-id="${esc(e.id)}" data-b="${esc(b.k)}">تأكيد الإلغاء</button><button class="btn small" data-act="fpay-no">لا</button>` : `<button class="btn small danger" data-act="funpay" data-b="${esc(b.k)}">إلغاء هذا التسديد</button>`}</div></div>`).join('');
+    }
+    h += sec('f-' + e.id, colorOf(e.id), (e.name || '?').trim().charAt(0), e.name, due.length ? `مستحق ${lyd(dueT)} · ${due.length} مشروع` : 'لا يوجد مستحق', body);
+  });
+  if (!S.staff.length) h = '<div class="empty"><strong>لا يوجد موظفون بعد</strong></div>';
+  $('finance').innerHTML = h;
+}
+async function finPay(eid) {
+  const ids = [...S.fSel], at = Date.now(); S.fConfirm = null;
+  const list = S.projects.filter(p => ids.includes(p.id)).map(p => ({ ...p }));
+  const ok = await run(() => Promise.all(ids.map(id => updateDoc(doc(db, 'projects', id), { paid: true, paidAt: at, payBatch: at, updatedAt: at }))), 'تم تسجيل التسديد');
+  if (!ok) { render(); return; }
+  S.fLast = { eid, k: String(at), at, list, total: list.reduce((a, p) => a + feeOf(p), 0) }; S.fSel.clear(); render();
 }
 
 // ---------- push notifications ----------
@@ -703,7 +755,7 @@ document.addEventListener('focusout', () => { if (S.pending) { S.pending = false
 function stopSubs() { S.subs.forEach(u => { try { u(); } catch (e) { } }); S.subs = []; }
 function resetState() {
   stopSubs();
-  Object.assign(S, { uid: null, manager: false, me: null, projects: [], staff: [], pLoaded: false, sLoaded: false, tab: 'projects', rM: new Date().getMonth(), rOpen: {}, rY: new Date().getFullYear(), fStaff: 'all', fStatus: 'active', editing: null, confirmDel: null, confirmStaff: null, confirmPay: null, revEdit: {}, clients: [], editingClient: null, confirmClient: null, collapsed: {}, colorPick: null, noteEdit: {}, drafts: {}, fin: {}, pay: [], payFor: null, confirmCPay: null, inv: null });
+  Object.assign(S, { uid: null, manager: false, me: null, projects: [], staff: [], pLoaded: false, sLoaded: false, tab: 'projects', rM: new Date().getMonth(), rOpen: {}, fSel: new Set(), fConfirm: null, fLast: null, rY: new Date().getFullYear(), fStaff: 'all', fStatus: 'active', editing: null, confirmDel: null, confirmStaff: null, confirmPay: null, revEdit: {}, clients: [], editingClient: null, confirmClient: null, collapsed: {}, colorPick: null, noteEdit: {}, drafts: {}, fin: {}, pay: [], payFor: null, confirmCPay: null, inv: null });
   closeForm();
 }
 function startApp() {
@@ -771,6 +823,13 @@ document.addEventListener('click', e => {
     case 'toggle-cnote': S.clNote[id || ''] = !S.clNote[id || '']; render(); break;
     case 'toggle-income': S.clInc[id || ''] = !S.clInc[id || '']; render(); break;
     case 'rep-pdf': repPdf(id, el); break;
+    case 'fsel-all': { const due = S.projects.filter(p => p.assignee === id && !p.paid && feeOf(p)); const all = due.every(p => S.fSel.has(p.id)); due.forEach(p => all ? S.fSel.delete(p.id) : S.fSel.add(p.id)); render(); break; }
+    case 'fpay': S.fConfirm = id; render(); break;
+    case 'fpay-no': S.fConfirm = null; render(); break;
+    case 'fpay-yes': finPay(id); break;
+    case 'funpay': S.fConfirm = 'u' + el.dataset.b; render(); break;
+    case 'funpay-yes': { const k = el.dataset.b, l = S.projects.filter(p => p.assignee === id && p.paid && batchKey(p) === k); S.fConfirm = null; S.fLast = null; run(() => Promise.all(l.map(p => updateDoc(doc(db, 'projects', p.id), { paid: false, paidAt: 0, payBatch: 0, updatedAt: Date.now() }))), 'تم إلغاء التسديد'); break; }
+    case 'rcpt': { const k = el.dataset.b, fl = S.fLast && S.fLast.k === k && S.fLast.eid === id ? S.fLast : null, l = fl ? fl.list : S.projects.filter(p => p.assignee === id && p.paid && feeOf(p) && batchKey(p) === k); if (!l.length) { toast('لا توجد بيانات لهذا السند', true); break; } htmlPdf(() => receiptDoc(id, l, fl ? fl.at : Math.max(...l.map(p => p.paidAt || 0))), el); break; }
     case 'toggle-rep': S.rOpen[id || ''] = !S.rOpen[id || '']; render(); break;
     case 'toggle-client': S.clOpen[id || ''] = !S.clOpen[id || '']; render(); break;
     case 'toggle-group': S.collapsed[id || ''] = !S.collapsed[id || '']; render(); break;
