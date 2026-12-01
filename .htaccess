@@ -8,7 +8,7 @@ AddType font/woff2 .woff2
 AddType text/javascript .js
 
 # الملفات الأساسية تتحدث دائماً (حتى تظهر التعديلات الجديدة بسرعة)
-<FilesMatch "\.(html|js|css|webmanifest)$">
+<FilesMatch "\.(html|js|css|webmanifest|png|svg)$">
   Header set Cache-Control "no-cache"
 </FilesMatch>
 

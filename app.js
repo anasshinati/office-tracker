@@ -502,7 +502,7 @@ function invoiceHtml(o) {
   const rows = o.rows.map((r, i) => `<tr><td class="n">${i + 1}</td><td>${nb(r.name)}</td><td class="a">${lydn(r.v)}</td></tr>`).join('');
   const paid = o.showPaid ? `<div class="r"><span>المبلغ\u00a0المستلم</span><b>${lydn(o.paid)}</b></div><div class="r due"><span>المتبقي</span><b>${lydn(Math.max(0, o.total - o.paid))}</b></div>` : '';
   return `<div class="inv"><div class="inv-top"><div class="inv-title"><h1>فاتورة</h1>` +
-    (o.no ? `<div class="mt"><span>رقم\u00a0الفاتورة</span><b dir="ltr">${esc(o.no)}</b></div>` : '') + `<div class="mt"><span>التاريخ</span><b dir="ltr">${esc(o.date)}</b></div></div><img class="inv-logo" src="logo.png" alt="Acacia"></div>` +
+    (o.no ? `<div class="mt"><span>رقم\u00a0الفاتورة</span><b dir="ltr">${esc(o.no)}</b></div>` : '') + `<div class="mt"><span>التاريخ</span><b dir="ltr">${esc(o.date)}</b></div></div><img class="inv-logo" src="logo.png?v=2" alt="Acacia"></div>` +
     `<div class="inv-to"><span>السيد\u00a0/\u00a0السادة</span><b>${nb(o.name)}</b></div>` +
     `<table class="inv-t"><thead><tr><th>#</th><th>المشروع</th><th>التكلفة</th></tr></thead><tbody>${rows}</tbody></table>` +
     `<div class="inv-sum"><div class="r tot"><span>إجمالي\u00a0التكلفة</span><b>${lydn(o.total)}</b></div>${paid}</div>` +
@@ -592,7 +592,7 @@ function repDoc(id) {
     body += `<h3 class="rp-h">${nb('سنة ' + y)}</h3>` + sum([[label, self ? b.value : b.emp]]) + `<p class="muted">${b.n}\u00a0مشروع\u00a0مُسلَّم</p>`;
     body += months(mine, r2 => [String(r2.length), lydn(r2.reduce((x, p) => x + inc(p), 0))], ['الشهر', 'المشاريع', label]);
   }
-  const html = `<div class="inv" style="width:720px"><div class="inv-top"><div class="inv-title"><h1>${nb(title)}</h1><div class="mt"><span>الفترة</span><b>${nb(sub)}</b></div><div class="mt"><span>التاريخ</span><b dir="ltr">${esc(todayStr().replace(/-/g, '/'))}</b></div></div><img class="inv-logo" src="logo.png" alt="Acacia"></div>${body}<p class="inv-foot">${nb('مكتب أكاسيا')}</p></div>`;
+  const html = `<div class="inv" style="width:720px"><div class="inv-top"><div class="inv-title"><h1>${nb(title)}</h1><div class="mt"><span>الفترة</span><b>${nb(sub)}</b></div><div class="mt"><span>التاريخ</span><b dir="ltr">${esc(todayStr().replace(/-/g, '/'))}</b></div></div><img class="inv-logo" src="logo.png?v=2" alt="Acacia"></div>${body}<p class="inv-foot">${nb('مكتب أكاسيا')}</p></div>`;
   return { html, file };
 }
 async function repPdf(id, btn) { return htmlPdf(() => repDoc(id), btn); }
@@ -629,7 +629,7 @@ function payBatches(eid) {
 function receiptDoc(eid, list, at) {
   const total = list.reduce((a, p) => a + feeOf(p), 0), name = staffName(eid);
   const rows = list.map((p, i) => `<tr><td class="n">${i + 1}</td><td>${nb(p.name || '')}</td><td>${nb(p.client || '')}</td><td class="a">${lydn(feeOf(p))}</td></tr>`).join('');
-  const html = `<div class="inv" style="width:720px"><div class="inv-top"><div class="inv-title"><h1>${nb('سند تسديد أتعاب')}</h1><div class="mt"><span>التاريخ</span><b dir="ltr">${esc(dstr(at))}</b></div></div><img class="inv-logo" src="logo.png" alt="Acacia"></div>` +
+  const html = `<div class="inv" style="width:720px"><div class="inv-top"><div class="inv-title"><h1>${nb('سند تسديد أتعاب')}</h1><div class="mt"><span>التاريخ</span><b dir="ltr">${esc(dstr(at))}</b></div></div><img class="inv-logo" src="logo.png?v=2" alt="Acacia"></div>` +
     `<div class="inv-to"><span>${nb('المستلم')}</span><b>${nb(name)}</b></div>` +
     `<table class="inv-t"><thead><tr><th>#</th><th>${nb('المشروع')}</th><th>${nb('الزبون')}</th><th>${nb('الأتعاب')}</th></tr></thead><tbody>${rows}</tbody></table>` +
     `<div class="inv-sum"><div class="r tot"><span>${nb('إجمالي المسدَّد')}</span><b>${lydn(total)}</b></div></div><p class="inv-foot">${nb('مكتب أكاسيا')}</p></div>`;

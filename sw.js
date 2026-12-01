@@ -1,5 +1,5 @@
 // Service worker بسيط: يحفظ ملفات الواجهة، وكل شيء آخر (Firebase) يمر مباشرة للشبكة.
-const CACHE = 'office-v2';
+const CACHE = 'office-v3';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'firebase-config.js', 'manifest.webmanifest', 'logo.png', 'fonts/din-next-arabic.woff2', 'vendor/html2pdf.bundle.min.js', 'icons/icon-192.png', 'icons/favicon-48.png'];
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
 // حمّل مكتبات Firebase (ومعتمداتها) للتخزين المحلي حتى يعمل التطبيق بدون إنترنت
