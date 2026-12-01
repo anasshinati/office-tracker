@@ -633,9 +633,9 @@ function renderFinance() {
   const open = id => !!S.rOpen[id];
   const sec = (id, col, ch, title, sub, body) => `<div class="client-row" style="--gc:${col}"><button class="gh cl-gh" data-act="toggle-rep" data-id="${esc(id)}" aria-expanded="${open(id)}"><span class="av" aria-hidden="true">${esc(ch)}</span><span class="gh-main"><b>${esc(title)}</b><small>${sub}</small></span><span class="gh-arrow">${open(id) ? '▾' : '◂'}</span></button>${open(id) ? body : ''}</div>`;
   let h = '';
+  { const ok = new Set(S.projects.filter(p => !p.paid && feeOf(p)).map(p => p.id)); [...S.fSel].forEach(i => { if (!ok.has(i)) S.fSel.delete(i); }); }
   S.staff.forEach(e => {
     const due = S.projects.filter(p => p.assignee === e.id && !p.paid && feeOf(p)).sort((a, b) => (a.status === 'done' ? 0 : 1) - (b.status === 'done' ? 0 : 1) || (a.createdAt || 0) - (b.createdAt || 0));
-    const dueIds = new Set(due.map(p => p.id)); [...S.fSel].forEach(i => { if (!dueIds.has(i)) S.fSel.delete(i); });
     const sel = due.filter(p => S.fSel.has(p.id)), selT = sel.reduce((a, p) => a + feeOf(p), 0), dueT = due.reduce((a, p) => a + feeOf(p), 0);
     const bt = payBatches(e.id);
     let body = '';
