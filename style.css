@@ -44,8 +44,9 @@ h3{font-size:1.05rem;margin:0;font-weight:600;line-height:1.4;min-width:0;overfl
 .empty{border:1px dashed var(--line);border-radius:10px;padding:28px 18px;text-align:center;color:var(--muted)}
 .empty strong{display:block;color:var(--ink);margin-bottom:4px;font-size:1.02rem}
 
-.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:16px}
-.tab{background:none;border:0;border-bottom:3px solid transparent;padding:10px 14px;font-weight:600;color:var(--muted);cursor:pointer;min-height:44px}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin-bottom:16px;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:none;white-space:nowrap;background:none;border:0;border-bottom:3px solid transparent;padding:10px 11px;font-weight:600;color:var(--muted);cursor:pointer;min-height:44px}
 .tab[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent)}
 
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
@@ -338,3 +339,5 @@ div.rev textarea{color:var(--ink)}
 .fin-bl{display:flex;justify-content:space-between;gap:8px;font-size:.9rem;padding:3px 0}
 .fin-bl small{color:var(--muted)}
 .fin-ba{display:flex;gap:8px;margin-top:6px}
+
+.offbar{position:fixed;top:0;left:0;right:0;z-index:30;box-sizing:border-box;background:#F3AC55;color:#3a2a00;text-align:center;padding:5px 12px;font-weight:600;font-size:.8rem;line-height:1.4}

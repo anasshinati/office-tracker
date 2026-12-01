@@ -1,7 +1,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, signOut }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getFirestore, collection, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot, query, where, serverTimestamp, writeBatch }
+import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot, query, where, serverTimestamp, writeBatch }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
 
@@ -27,7 +27,9 @@ let app, auth, db;
 if (configured) {
   app = initializeApp(firebaseConfig);
   auth = getAuth(app);
-  db = getFirestore(app);
+  // نسخة محلية على الجهاز: تعمل بدون إنترنت وتُزامَن تلقائياً عند عودته
+  try { db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); }
+  catch (e) { console.warn(e); db = getFirestore(app); }
 }
 
 // ---------- theme (dark mode) ----------
@@ -64,8 +66,13 @@ function errText(e) {
   return 'صار خطأ، جرّب مرة ثانية.';
 }
 async function run(fn, ok) {
-  try { await fn(); if (ok) toast(ok); return true; }
-  catch (e) { console.error(e); toast(errText(e), true); return false; }
+  try {
+    const pr = Promise.resolve().then(fn);
+    // بدون اتصال: الحفظ يتم على الجهاز فوراً ولا ننتظر الخادم
+    const r = await Promise.race([pr.then(() => 'ok'), new Promise(res => setTimeout(() => res('slow'), navigator.onLine ? 8000 : 700))]);
+    if (r === 'slow') { pr.catch(e => console.error(e)); toast(navigator.onLine ? 'جارٍ الحفظ…' : 'لا يوجد إنترنت — حُفظ على الجهاز وسيُرفع تلقائياً عند عودته'); return true; }
+    if (ok) toast(ok); return true;
+  } catch (e) { console.error(e); toast(errText(e), true); return false; }
 }
 function toEmail(u) {
   u = (u || '').trim().toLowerCase();
@@ -996,8 +1003,8 @@ $('projForm').addEventListener('submit', e => {
     else if (S.fin[id]) await deleteDoc(doc(db, 'finance', id));
   };
   const job = editing === 'new'
-    ? async () => { const r = await addDoc(collection(db, 'projects'), { ...data, status: 'new', paid: false, createdAt: Date.now() }); await saveFin(r.id); if (data.assignee && !selfJob) notifyAssignee(data.assignee, name, data.due); }
-    : async () => { await updateDoc(doc(db, 'projects', editing), data); await saveFin(editing); if (data.assignee && !selfJob && (!old || old.assignee !== data.assignee)) notifyAssignee(data.assignee, name, data.due); };
+    ? async () => { const r = doc(collection(db, 'projects')); await Promise.all([setDoc(r, { ...data, status: 'new', paid: false, createdAt: Date.now() }), saveFin(r.id)]); if (data.assignee && !selfJob) notifyAssignee(data.assignee, name, data.due); }
+    : async () => { await Promise.all([updateDoc(doc(db, 'projects', editing), data), saveFin(editing)]); if (data.assignee && !selfJob && (!old || old.assignee !== data.assignee)) notifyAssignee(data.assignee, name, data.due); };
   run(job, editing === 'new' ? 'تمت إضافة المشروع' : 'تم حفظ التعديل').then(ok => { btn.disabled = false; if (ok) closeForm(); });
 });
 
@@ -1069,3 +1076,9 @@ if (!configured) {
   show('login');
   onAuthStateChanged(auth, user => { if (user) bootstrap(user); else { resetState(); show('login'); } });
 }
+
+// ---------- حالة الاتصال ----------
+function paintNet() { const b = $('offBar'); if (b) b.hidden = navigator.onLine; }
+window.addEventListener('offline', paintNet);
+window.addEventListener('online', () => { paintNet(); toast('عاد الاتصال — تتم مزامنة التغييرات'); });
+paintNet();
