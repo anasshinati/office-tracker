@@ -388,7 +388,7 @@ function clientGroup(key, name, list, extra) {
   let h = `<div class="client-row" style="--gc:${clientColor(key)}"><button class="gh cl-gh" data-act="toggle-client" data-id="${esc(key)}" aria-expanded="${open}"><span class="av" aria-hidden="true">${esc(String(name).trim().charAt(0))}</span><span class="gh-main"><b>${esc(name)}</b><small>${t.n} مشروع${t.delivered ? ' · سُلّم ' + t.delivered : ''}${t.late ? ' · <i class="lt">' + t.late + ' متأخر</i>' : ''}</small></span><span class="gh-arrow">${open ? '▾' : '◂'}</span></button>` +
     `<div class="figs two"><div class="fig paid"><span>المسدَّد من الزبون</span><b>${lyd(receivedOf(key))}</b></div><div class="fig due"><span>المتبقي على الزبون</span><b>${lyd(Math.max(0, t.value - receivedOf(key)))}</b></div></div>` +
     (receivedOf(key) > t.value && t.value ? `<p class="muted fsub">المبلغ المسدَّد أكثر من قيمة المشاريع بـ ${lyd(receivedOf(key) - t.value)}.</p>` : '') +
-    `<div class="cl-acts"><button class="btn small primary" data-act="cpay-open" data-id="${esc(key)}">+ تسجيل دفعة</button><button class="btn small" data-act="inv-open" data-id="${esc(key)}">فاتورة PDF</button></div>` +
+    `<div class="cl-acts"><button class="btn small primary" data-act="cpay-open" data-id="${esc(key)}">+ تسجيل دفعة</button><button class="btn small" data-act="inv-open" data-id="${esc(key)}">فاتورة PDF</button>${waOf(key) ? `<button class="btn small wa" data-act="wa-open" data-id="${esc(key)}">واتساب</button>` : ''}</div>` +
     `<button class="gh inc-gh" data-act="toggle-income" data-id="${esc(key)}" aria-expanded="${inc}"><span class="gh-main"><b>الدخل والتفاصيل</b></span><span class="gh-arrow">${inc ? '▾' : '◂'}</span></button>`;
   if (inc) h += `<div class="figs"><div class="fig"><span>إجمالي الدخل من الزبون</span><b>${lyd(t.value)}</b></div><div class="fig rem"><span>دخل المكتب</span><b>${lyd(t.office)}</b></div><div class="fig"><span>دخل الموظفين</span><b>${lyd(t.emp)}</b></div></div>` +
     (t.dv ? `<p class="muted fsub">من المشاريع المكتملة: قيمة ${lyd(t.dv)} · دخل المكتب ${lyd(t.dOffice)}</p>` : '') +
@@ -412,6 +412,7 @@ function clientGroup(key, name, list, extra) {
   return h + '</div>';
 }
 function renderClients() {
+  renderMonthBills();
   const cl = S.clients, el = $('clientList');
   const ids = new Set(cl.map(c => c.id));
   const loose = {};
@@ -564,6 +565,56 @@ async function invoiceDeliver(share) {
     }
   } catch (e) { console.error(e); toast('تعذر إنشاء الملف: ' + (e.message || e), true); }
   b1.textContent = t1; b2.textContent = t2; b1.disabled = b2.disabled = !(S.inv && S.inv.ids.size);
+}
+
+// ---------- فواتير نهاية الشهر + واتساب ----------
+function waNum(raw) {
+  let d = String(raw || '').replace(/\D/g, '');
+  if (d.startsWith('00')) d = d.slice(2);
+  if (d.startsWith('218')) { d = d.slice(3); if (d.startsWith('0')) d = d.slice(1); } else if (d.startsWith('0')) d = d.slice(1);
+  return /^\d{8,10}$/.test(d) ? '218' + d : '';
+}
+function phoneOf(key) { if (!key.startsWith('c:')) return ''; const c = S.clients.find(x => 'c:' + x.id === key); return c ? (c.phone || '') : ''; }
+const waOf = key => waNum(phoneOf(key));
+function billInfo(key) {
+  const list = clientProjectsByKey(key).filter(valOf).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+  const total = list.reduce((a, p) => a + valOf(p), 0), paid = receivedOf(key);
+  return { list, total, paid, rem: Math.max(0, total - paid) };
+}
+function billDoc(key) {
+  const b = billInfo(key), name = clientNameByKey(key), date = todayStr();
+  const html = invoiceHtml({ name, no: '', date: date.replace(/-/g, '/'), rows: b.list.map(p => ({ name: p.name || '', v: valOf(p) })), total: b.total, paid: b.paid, showPaid: b.paid > 0 });
+  return { html, file: ('فاتورة-' + name + '-' + date) };
+}
+const waMonthKey = () => 'wa-sent-' + todayStr().slice(0, 7);
+function waSent() { try { return JSON.parse(localStorage.getItem(waMonthKey()) || '{}'); } catch (e) { return {}; } }
+function waMark(key) { try { const o = waSent(); o[key] = 1; localStorage.setItem(waMonthKey(), JSON.stringify(o)); } catch (e) { } }
+function waText(key) {
+  const b = billInfo(key), name = clientNameByKey(key);
+  return `السلام عليكم ${name}،\nفاتورة مكتب أكاسيا بتاريخ ${todayStr().replace(/-/g, '/')}:\nإجمالي المشاريع: ${lyd(b.total)}\nالمبلغ المستلم: ${lyd(b.paid)}\nالمتبقي: ${lyd(b.rem)}\nشكراً لتعاملكم معنا.`;
+}
+function waOpen(key) {
+  const n = waOf(key); if (!n) { toast('أضف رقم واتساب صحيح للزبون من تعديل الزبون', true); return; }
+  window.open('https://wa.me/' + n + '?text=' + encodeURIComponent(waText(key)), '_blank', 'noopener');
+  waMark(key); renderMonthBills();
+}
+function renderMonthBills() {
+  const box = $('monthBills'); if (!box) return;
+  const ids = new Set(S.clients.map(c => c.id)), keys = S.clients.map(c => 'c:' + c.id);
+  const loose = new Set(); S.projects.filter(p => !(p.clientId && ids.has(p.clientId))).forEach(p => loose.add('u:' + ((p.client || '').trim() || '—')));
+  keys.push(...loose);
+  const rows = keys.map(k => ({ k, b: billInfo(k) })).filter(x => x.b.rem > 0);
+  if (!rows.length) { box.innerHTML = ''; return; }
+  const sent = waSent(), open = !!S.rOpen.mb, tot = rows.reduce((a, x) => a + x.b.rem, 0);
+  let h = `<div class="client-row" style="--gc:#0F766E"><button class="gh cl-gh" data-act="toggle-rep" data-id="mb" aria-expanded="${open}"><span class="gh-main"><b>فواتير نهاية الشهر</b><small>${rows.length} زبون · المتبقي ${lyd(tot)}</small></span><span class="gh-arrow">${open ? '▾' : '◂'}</span></button>`;
+  if (open) {
+    h += '<p class="muted fsub" style="padding:0 14px">لكل زبون: أنشئ الفاتورة PDF وشاركها، وافتح الواتساب برقمه برسالة جاهزة.</p>';
+    h += rows.map(({ k, b }) => {
+      const has = !!waOf(k);
+      return `<div class="mb-row"><div class="mb-i"><b>${esc(clientNameByKey(k))}${sent[k] ? ' <span class="mb-ok">✓ أُرسل</span>' : ''}</b><small>المتبقي ${lyd(b.rem)}${has ? '' : ' · لا يوجد رقم'}</small></div><div class="mb-a"><button class="btn small" data-act="bill-pdf" data-id="${esc(k)}">الفاتورة PDF</button>${has ? `<button class="btn small wa" data-act="wa-open" data-id="${esc(k)}">واتساب</button>` : (k.startsWith('c:') ? `<button class="btn small" data-act="client-edit" data-id="${esc(k.slice(2))}">أضف رقم</button>` : '<span class="muted">سجّل الزبون</span>')}</div></div>`;
+    }).join('');
+  }
+  box.innerHTML = h + '</div>';
 }
 
 // ---------- reports PDF ----------
@@ -837,6 +888,8 @@ document.addEventListener('click', e => {
     case 'funpay': S.fConfirm = 'u' + el.dataset.b; render(); break;
     case 'funpay-yes': { const k = el.dataset.b, l = S.projects.filter(p => p.assignee === id && p.paid && batchKey(p) === k); S.fConfirm = null; S.fLast = null; run(() => Promise.all(l.map(p => updateDoc(doc(db, 'projects', p.id), { paid: false, paidAt: 0, payBatch: 0, updatedAt: Date.now() }))), 'تم إلغاء التسديد'); break; }
     case 'rcpt': { const k = el.dataset.b, fl = S.fLast && S.fLast.k === k && S.fLast.eid === id ? S.fLast : null, l = fl ? fl.list : S.projects.filter(p => p.assignee === id && p.paid && feeOf(p) && batchKey(p) === k); if (!l.length) { toast('لا توجد بيانات لهذا السند', true); break; } htmlPdf(() => receiptDoc(id, l, fl ? fl.at : Math.max(...l.map(p => p.paidAt || 0))), el); break; }
+    case 'wa-open': waOpen(id); break;
+    case 'bill-pdf': htmlPdf(() => billDoc(id), el); break;
     case 'toggle-rep': S.rOpen[id || ''] = !S.rOpen[id || '']; render(); break;
     case 'toggle-client': S.clOpen[id || ''] = !S.clOpen[id || '']; render(); break;
     case 'toggle-group': S.collapsed[id || ''] = !S.collapsed[id || '']; render(); break;
@@ -864,7 +917,7 @@ document.addEventListener('click', e => {
     case 'unpay': run(() => updateDoc(doc(db, 'projects', id), { paid: false, paidAt: 0, updatedAt: Date.now() }), 'تم إلغاء التسديد'); break;
     case 'client-edit': {
       const c = S.clients.find(x => x.id === id); if (!c) break;
-      S.editingClient = id; $('cName').value = c.name || ''; $('cNotes').value = c.notes || '';
+      S.editingClient = id; $('cName').value = c.name || ''; $('cNotes').value = c.notes || ''; $('cPhone').value = c.phone || '';
       $('clientFormTitle').textContent = 'تعديل زبون';
       $('clientForm').scrollIntoView({ behavior: 'smooth', block: 'start' }); $('cName').focus({ preventScroll: true }); break;
     }
@@ -1023,11 +1076,11 @@ $('fPct').addEventListener('input', finPrev);
 try { S.lastPct = parseFloat(localStorage.getItem('lastPct')) || 0; } catch (x) { }
 $('clientForm').addEventListener('submit', async e => {
   e.preventDefault();
-  const name = $('cName').value.trim(), notes = $('cNotes').value.trim(); if (!name) return;
+  const name = $('cName').value.trim(), notes = $('cNotes').value.trim(), phone = $('cPhone').value.trim(); if (!name) return;
   const editing = S.editingClient, btn = $('btnClient'); btn.disabled = true;
   const ok = await run(async () => {
-    if (!editing) { await addDoc(collection(db, 'clients'), { name, notes, createdAt: Date.now() }); return; }
-    await updateDoc(doc(db, 'clients', editing), { name, notes });
+    if (!editing) { await addDoc(collection(db, 'clients'), { name, notes, phone, createdAt: Date.now() }); return; }
+    await updateDoc(doc(db, 'clients', editing), { name, notes, phone });
     // حدّث المشاريع الحالية لهذا الزبون حتى تظهر الملاحظات الجديدة للموظف
     const batch = writeBatch(db); let n = 0;
     S.projects.filter(p => p.clientId === editing && p.status !== 'done').forEach(p => { batch.update(doc(db, 'projects', p.id), { client: name, clientNotes: notes }); n++; });

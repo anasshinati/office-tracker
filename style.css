@@ -341,3 +341,10 @@ div.rev textarea{color:var(--ink)}
 .fin-ba{display:flex;gap:8px;margin-top:6px}
 
 .offbar{position:fixed;top:0;left:0;right:0;z-index:30;box-sizing:border-box;background:#D15E0D;color:#fff;text-align:center;padding:5px 12px;font-weight:600;font-size:.8rem;line-height:1.4}
+
+#monthBills .client-row{margin-bottom:12px}
+.mb-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:10px 14px;border-top:1px solid var(--line)}
+.mb-i{display:flex;flex-direction:column;min-width:0}.mb-i small{color:var(--muted)}
+.mb-a{display:flex;gap:6px;align-items:center}
+.mb-ok{color:#0F766E;font-size:.8rem;font-weight:700}
+.btn.wa{background:#25D366;border-color:#25D366;color:#073b1d}

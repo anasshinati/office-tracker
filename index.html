@@ -141,6 +141,7 @@
       </div>
 
       <div id="paneClients" hidden>
+        <div id="monthBills"></div>
         <form id="payForm" class="panel" hidden>
           <h2>تسجيل دفعة من <span id="payClient"></span></h2>
           <div class="grid">
@@ -154,6 +155,7 @@
           <h2 id="clientFormTitle">إضافة زبون</h2>
           <div class="grid">
             <div class="fld full"><label for="cName">اسم الزبون</label><input id="cName" maxlength="80" required></div>
+            <div class="fld full"><label for="cPhone">رقم الواتساب (اختياري)</label><input id="cPhone" type="tel" inputmode="tel" dir="ltr" maxlength="20" placeholder="مثال: 0912345678"></div>
             <div class="fld full"><label for="cNotes">ملاحظات ثابتة (تظهر للموظف في كل مشاريعه)</label>
               <textarea id="cNotes" maxlength="2000" placeholder="مثال: يحب الإضاءة الدافئة، ما يحب اللون الأسود، دايماً يطلب زاوية ليلية…"></textarea></div>
             <div class="full form-acts" style="margin-top:0">
