@@ -91,7 +91,15 @@ function colorOf(id) {
 function staffName(id) { if (isSelf(id)) return 'أنا (المدير)'; const s = S.staff.find(x => x.id === id); return s ? s.name : (id ? 'موظف محذوف' : 'بدون موظف'); }
 function parseD(s) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; }
 function dayWord(n) { return n === 2 ? 'يومين' : (n >= 3 && n <= 10 ? n + ' أيام' : n + ' يوم'); }
+// التست: توقّف العدّ بانتظار رد الشركة. تعويض الانتظار: أقل من 3 أيام = 0، 3 أيام = +3، أكثر من 3 = +7
+const testDays = p => Math.max(0, Math.floor((Date.now() - Number(p.testAt)) / 864e5));
+const testBonus = w => (w > 3 ? 7 : (w === 3 ? 3 : 0));
+const isWaiting = p => Number(p.testAt) > 0 && p.status !== 'done';
 function dueInfo(p) {
+  if (isWaiting(p)) {
+    const w = testDays(p), b = testBonus(w), rem = (Number(p.testRem) || 0) + b;
+    return { label: '', diff: rem, lvl: 'wait', num: String(rem), txt: 'متوقف · بانتظار رد الشركة', small: 'منذ ' + (w === 0 ? 'اليوم' : dayWord(w)) + (b ? ' · أُضيف ' + dayWord(b) + ' تعويضاً' : '') };
+  }
   const d = parseD(p.due); if (!d) return null;
   const t = new Date(); t.setHours(0, 0, 0, 0);
   const diff = Math.round((d - t) / 864e5);
@@ -186,6 +194,7 @@ function card(p, mode) {
     h += '<div class="acts">';
     h += `<label><span class="sr">الحالة</span><select data-act="status" data-id="${esc(p.id)}">` +
       ORDER.map(k => `<option value="${k}"${k === st ? ' selected' : ''}>${STATUS[k]}</option>`).join('') + '</select></label>';
+    if (st !== 'done') h += isWaiting(p) ? `<button class="btn small primary" data-act="test-back" data-id="${esc(p.id)}">وصل الرد · استئناف العد</button>` : `<button class="btn small" data-act="test-sent" data-id="${esc(p.id)}">تم إرسال التست</button>`;
     h += `<button class="btn small" data-act="edit" data-id="${esc(p.id)}">تعديل</button>`;
     if (st === 'revision' && !S.revEdit[p.id]) h += `<button class="btn small" data-act="rev-edit" data-id="${esc(p.id)}">${p.revisionNote ? 'تغيير نص التعديلات' : 'اكتب التعديلات'}</button>`;
     if (S.confirmDel === p.id) h += `<button class="btn small danger solid" data-act="del-yes" data-id="${esc(p.id)}">تأكيد الحذف</button><button class="btn small" data-act="del-no">إلغاء</button>`;
@@ -949,6 +958,13 @@ document.addEventListener('click', e => {
       break;
     }
     case 'staff-yes': S.confirmStaff = null; run(() => deleteDoc(doc(db, 'users', id)), 'تمت إزالة الموظف'); break;
+    case 'test-sent': { const p = S.projects.find(x => x.id === id); if (!p) break; const di = parseD(p.due) ? dueInfo(p) : null; run(() => updateDoc(doc(db, 'projects', id), { testAt: Date.now(), testRem: di ? di.diff : 0, updatedAt: Date.now() }), 'تم تسجيل إرسال التست — توقّف العد'); break; }
+    case 'test-back': {
+      const p = S.projects.find(x => x.id === id); if (!p) break;
+      const w = testDays(p), b = testBonus(w), rem = (Number(p.testRem) || 0) + b, upd = { testAt: 0, testRem: 0, updatedAt: Date.now() };
+      if (p.due) { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + rem); upd.due = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+      run(() => updateDoc(doc(db, 'projects', id), upd), 'استؤنف العد' + (p.due ? ': متبقي ' + dayWord(Math.max(0, rem)) : '') + (b ? ' (شاملاً ' + dayWord(b) + ' تعويضاً)' : '')); break;
+    }
     case 'next': run(() => updateDoc(doc(db, 'projects', id), el.dataset.to === 'review' ? { status: 'review', submittedAt: serverTimestamp(), updatedAt: Date.now() } : { status: el.dataset.to, updatedAt: Date.now() }), el.dataset.to === 'review' ? 'أُرسل للمراجعة' : 'تم تحديث الحالة').then(ok => { if (!ok || !S.adminUid || !proj) return; const who = (S.me && S.me.name) || 'موظف', to = el.dataset.to;
       if (to === 'review') notifyUser(S.adminUid, 'مشروع جاهز للمراجعة', who + ' أرسل «' + (proj.name || '') + '» للمراجعة', 'review-' + id, 'review');
       else if (to === 'doing' && proj.status === 'new') notifyUser(S.adminUid, 'بدأ العمل على مشروع', who + ' بدأ العمل على «' + (proj.name || '') + '»', 'start-' + id, 'start'); }); break;

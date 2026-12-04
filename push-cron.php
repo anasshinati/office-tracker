@@ -58,6 +58,7 @@ function run_reminders($send = null) {
         $doc = $row['document']; $f = $doc['fields'] ?? [];
         $id = basename($doc['name']); $status = fstr($f, 'status'); $uid = fstr($f, 'assignee');
         if ($uid === '' || in_array($status, ['done', 'review'], true)) continue;
+        if ((int)($f['testAt']['integerValue'] ?? 0) > 0) continue; // العد متوقف بانتظار رد الشركة
         $key = $id . '|' . $target;
         if (isset($state[$key])) continue;
         list($pc, $pd) = http_json('GET', $db . '/push/' . rawurlencode($uid), null, $token);

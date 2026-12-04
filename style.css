@@ -348,3 +348,7 @@ div.rev textarea{color:var(--ink)}
 .mb-a{display:flex;gap:6px;align-items:center}
 .mb-ok{color:#0F766E;font-size:.8rem;font-weight:700}
 .btn.wa{background:#0F766E;border-color:#0F766E;color:#fff}
+
+.cd-wait{background:#EDE4F3;color:#5b2a7e}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .cd-wait{background:#3a2a47;color:#d9bff0}}
+:root[data-theme="dark"] .cd-wait{background:#3a2a47;color:#d9bff0}
