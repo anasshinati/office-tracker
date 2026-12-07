@@ -168,6 +168,7 @@ function card(p, mode) {
   if (p.client) meta.push(`<span>${esc(p.client)}</span>`);
   if (p.type) meta.push(`<span>${esc(p.type)}</span>`);
   if (p.priority === 'urgent') meta.push('<span class="urgent">مستعجل</span>');
+  if (p.finalReq) meta.push('<span class="finalb">مرحلة الفاينال</span>');
   if (meta.length) h += `<div class="meta">${meta.join('')}</div>`;
   if (due) h += `<div class="cd cd-${due.lvl}"><b>${due.num}</b><span>${due.txt}<small>${due.small || 'موعد التسليم: ' + due.label}</small></span></div>`;
   if (st === 'done' && p.doneAt && p.createdAt) {
@@ -185,6 +186,7 @@ function card(p, mode) {
     } else if (p.revisionNote) h += `<p class="rev"><span class="lbl">التعديلات المطلوبة</span>${esc(p.revisionNote)}</p>`;
     else if (mode === 'm') h += `<p class="rev"><span class="lbl">التعديلات المطلوبة</span>لم تكتب التفاصيل بعد.</p>`;
   }
+  if (p.finalReq && st === 'doing') h += `<p class="rev final"><span class="lbl">اعتماد الزبون</span>الزبون ما عنده ملاحظات. أعطِ الفاينال ثم أرسله للمراجعة.</p>`;
   if (p.clientNotes) h += `<p class="cnotes"><span class="lbl">ملاحظات ثابتة عن ${esc(p.client || 'الزبون')} (التزم بها)</span>${esc(p.clientNotes)}</p>`;
   if (p.notes) h += `<p class="notes"><span class="lbl">المطلوب</span>${esc(p.notes)}</p>`;
   if (p.progress && !(mode === 'e' && S.noteEdit[p.id])) h += `<p class="notes"><span class="lbl">${mode === 'm' ? 'تحديث الموظف' : 'ملاحظتك'}</span>${esc(p.progress)}</p>`;
@@ -195,6 +197,7 @@ function card(p, mode) {
     h += `<label><span class="sr">الحالة</span><select data-act="status" data-id="${esc(p.id)}">` +
       ORDER.map(k => `<option value="${k}"${k === st ? ' selected' : ''}>${STATUS[k]}</option>`).join('') + '</select></label>';
     if (st !== 'done') h += isWaiting(p) ? `<button class="btn small primary" data-act="test-back" data-id="${esc(p.id)}">وصل الرد · استئناف العد</button>` : `<button class="btn small" data-act="test-sent" data-id="${esc(p.id)}">تم إرسال التست</button>`;
+    if (st === 'review' && !p.finalReq) h += `<button class="btn small primary" data-act="final-ok" data-id="${esc(p.id)}">أعطي فاينال</button>`;
     h += `<button class="btn small" data-act="edit" data-id="${esc(p.id)}">تعديل</button>`;
     if (st === 'revision' && !S.revEdit[p.id]) h += `<button class="btn small" data-act="rev-edit" data-id="${esc(p.id)}">${p.revisionNote ? 'تغيير نص التعديلات' : 'اكتب التعديلات'}</button>`;
     if (S.confirmDel === p.id) h += `<button class="btn small danger solid" data-act="del-yes" data-id="${esc(p.id)}">تأكيد الحذف</button><button class="btn small" data-act="del-no">إلغاء</button>`;
@@ -958,6 +961,8 @@ document.addEventListener('click', e => {
       break;
     }
     case 'staff-yes': S.confirmStaff = null; run(() => deleteDoc(doc(db, 'users', id)), 'تمت إزالة الموظف'); break;
+    case 'final-ok': { const pj = S.projects.find(x => x.id === id); if (!pj) break;
+      run(() => updateDoc(doc(db, 'projects', id), { status: 'doing', finalReq: true, finalAt: Date.now(), updatedAt: Date.now() }), 'تم — طُلب الفاينال من الموظف').then(ok => { if (ok && pj.assignee && !isSelf(pj.assignee)) notifyUser(pj.assignee, 'أعطِ الفاينال: ' + (pj.name || '') + (pj.client ? ' · ' + pj.client : ''), 'الزبون ما عنده ملاحظات، جهّز الفاينال', 'final-' + id, 'final'); }); break; }
     case 'test-sent': { const p = S.projects.find(x => x.id === id); if (!p) break; const di = parseD(p.due) ? dueInfo(p) : null; run(() => updateDoc(doc(db, 'projects', id), { testAt: Date.now(), testRem: di ? di.diff : 0, updatedAt: Date.now() }), 'تم تسجيل إرسال التست — توقّف العد'); break; }
     case 'test-back': {
       const p = S.projects.find(x => x.id === id); if (!p) break;

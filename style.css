@@ -352,3 +352,6 @@ div.rev textarea{color:var(--ink)}
 .cd-wait{background:#EDE4F3;color:#5b2a7e}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .cd-wait{background:#3a2a47;color:#d9bff0}}
 :root[data-theme="dark"] .cd-wait{background:#3a2a47;color:#d9bff0}
+
+.finalb{background:#0F766E;color:#fff;border-radius:999px;padding:2px 10px;font-size:.8rem;font-weight:600}
+.rev.final{background:#E1F2EF;color:#0b4f49}
