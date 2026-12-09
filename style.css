@@ -361,3 +361,9 @@ div.rev textarea{color:var(--ink)}
 .cl-pick-r select{flex:1;min-width:0}
 .cl-pick-r .btn{flex:none;white-space:nowrap}
 .btn.final-btn{background:#0F766E;border-color:#0F766E;color:#fff}
+
+.pmenu{position:relative;margin-inline-start:auto}
+.btn.icon{min-width:44px;padding:0 10px;display:inline-flex;align-items:center;justify-content:center}
+.pm-list{position:absolute;left:0;top:calc(100% + 6px);z-index:20;display:flex;flex-direction:column;gap:6px;min-width:150px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.pm-list .btn{width:100%}
+.pm-q{font-size:.85rem;font-weight:600;padding:2px 4px}

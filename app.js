@@ -17,7 +17,7 @@ const PALETTE_NAMES = ['أزرق', 'أخضر', 'برتقالي', 'بنفسجي',
 
 const S = {
   uid: null, manager: false, me: null, projects: [], staff: [], pLoaded: false, sLoaded: false,
-  tab: 'projects', rM: new Date().getMonth(), clSel: '', clForm: false, rOpen: {}, fSel: new Set(), fConfirm: null, fLast: null, rY: new Date().getFullYear(), fStaff: 'all', fStatus: 'active', editing: null, confirmDel: null, confirmStaff: null, confirmPay: null, revEdit: {}, clients: [], editingClient: null, confirmClient: null, collapsed: {}, colorPick: null,
+  tab: 'projects', rM: new Date().getMonth(), clSel: '', clForm: false, menuFor: null, rOpen: {}, fSel: new Set(), fConfirm: null, fLast: null, rY: new Date().getFullYear(), fStaff: 'all', fStatus: 'active', editing: null, confirmDel: null, confirmStaff: null, confirmPay: null, revEdit: {}, clients: [], editingClient: null, confirmClient: null, collapsed: {}, colorPick: null,
   noteEdit: {}, drafts: {}, pending: false, subs: [], fin: {}, clOpen: {}, clInc: {}, clNote: {}, pay: [], payFor: null, confirmCPay: null, inv: null
 };
 
@@ -198,10 +198,13 @@ function card(p, mode) {
       ORDER.map(k => `<option value="${k}"${k === st ? ' selected' : ''}>${STATUS[k]}</option>`).join('') + '</select></label>';
     if (st !== 'done') h += isWaiting(p) ? `<button class="btn small primary" data-act="test-back" data-id="${esc(p.id)}">وصل الرد · استئناف العد</button>` : `<button class="btn small" data-act="test-sent" data-id="${esc(p.id)}">تم إرسال التست</button>`;
     if (st === 'review' && !p.finalReq) h += `<button class="btn small final-btn" data-act="final-ok" data-id="${esc(p.id)}">أعطي فاينال</button>`;
-    h += `<button class="btn small" data-act="edit" data-id="${esc(p.id)}">تعديل</button>`;
     if (st === 'revision' && !S.revEdit[p.id]) h += `<button class="btn small" data-act="rev-edit" data-id="${esc(p.id)}">${p.revisionNote ? 'تغيير نص التعديلات' : 'اكتب التعديلات'}</button>`;
-    if (S.confirmDel === p.id) h += `<button class="btn small danger solid" data-act="del-yes" data-id="${esc(p.id)}">تأكيد الحذف</button><button class="btn small" data-act="del-no">إلغاء</button>`;
-    else h += `<button class="btn small danger" data-act="del" data-id="${esc(p.id)}">حذف</button>`;
+    const pencil = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
+    const mopen = S.menuFor === p.id;
+    h += `<div class="pmenu"><button class="btn small icon" data-act="pmenu" data-id="${esc(p.id)}" aria-label="تعديل أو حذف" aria-expanded="${mopen}">${pencil}</button>` +
+      (mopen ? '<div class="pm-list">' + (S.confirmDel === p.id
+        ? `<span class="pm-q">حذف هذا المشروع نهائياً؟</span><button class="btn small danger solid" data-act="del-yes" data-id="${esc(p.id)}">تأكيد الحذف</button><button class="btn small" data-act="del-no">إلغاء</button>`
+        : `<button class="btn small" data-act="edit" data-id="${esc(p.id)}">تعديل</button><button class="btn small danger" data-act="del" data-id="${esc(p.id)}">حذف</button>`) + '</div>' : '') + '</div>';
     h += '</div>';
   } else if (S.noteEdit[p.id]) {
     const v = S.drafts[p.id] != null ? S.drafts[p.id] : (p.progress || '');
@@ -835,7 +838,7 @@ document.addEventListener('focusout', () => { if (S.pending) { S.pending = false
 function stopSubs() { S.subs.forEach(u => { try { u(); } catch (e) { } }); S.subs = []; }
 function resetState() {
   stopSubs();
-  Object.assign(S, { uid: null, manager: false, me: null, projects: [], staff: [], pLoaded: false, sLoaded: false, tab: 'projects', rM: new Date().getMonth(), clSel: '', clForm: false, rOpen: {}, fSel: new Set(), fConfirm: null, fLast: null, rY: new Date().getFullYear(), fStaff: 'all', fStatus: 'active', editing: null, confirmDel: null, confirmStaff: null, confirmPay: null, revEdit: {}, clients: [], editingClient: null, confirmClient: null, collapsed: {}, colorPick: null, noteEdit: {}, drafts: {}, fin: {}, pay: [], payFor: null, confirmCPay: null, inv: null });
+  Object.assign(S, { uid: null, manager: false, me: null, projects: [], staff: [], pLoaded: false, sLoaded: false, tab: 'projects', rM: new Date().getMonth(), clSel: '', clForm: false, menuFor: null, rOpen: {}, fSel: new Set(), fConfirm: null, fLast: null, rY: new Date().getFullYear(), fStaff: 'all', fStatus: 'active', editing: null, confirmDel: null, confirmStaff: null, confirmPay: null, revEdit: {}, clients: [], editingClient: null, confirmClient: null, collapsed: {}, colorPick: null, noteEdit: {}, drafts: {}, fin: {}, pay: [], payFor: null, confirmCPay: null, inv: null });
   closeForm();
 }
 function startApp() {
@@ -884,6 +887,7 @@ async function bootstrap(user) {
 
 // ---------- events ----------
 document.addEventListener('click', e => {
+  if (S.menuFor && !e.target.closest('.pmenu')) { S.menuFor = null; S.confirmDel = null; render(); }
   const el = e.target.closest('[data-act]'); if (!el || el.tagName === 'SELECT' || el.tagName === 'TEXTAREA') return;
   const act = el.dataset.act, id = el.dataset.id, v = el.dataset.v;
   const proj = id ? S.projects.find(p => p.id === id) : null;
@@ -917,12 +921,13 @@ document.addEventListener('click', e => {
     case 'toggle-group': S.collapsed[id || ''] = !S.collapsed[id || '']; render(); break;
     case 'new': openForm(null); break;
     case 'cancel-form': closeForm(); break;
-    case 'edit': if (proj) openForm(proj); break;
+    case 'pmenu': S.menuFor = S.menuFor === id ? null : id; S.confirmDel = null; render(); break;
+    case 'edit': S.menuFor = null; if (proj) openForm(proj); render(); break;
     case 'fstaff': S.fStaff = v; render(); break;
     case 'fstatus': S.fStatus = v; render(); break;
     case 'del': S.confirmDel = id; render(); break;
-    case 'del-no': S.confirmDel = null; render(); break;
-    case 'del-yes': S.confirmDel = null; run(async () => { await deleteDoc(doc(db, 'projects', id)); await deleteDoc(doc(db, 'finance', id)).catch(() => { }); }, 'تم حذف المشروع'); break;
+    case 'del-no': S.confirmDel = null; S.menuFor = null; render(); break;
+    case 'del-yes': S.confirmDel = null; S.menuFor = null; run(async () => { await deleteDoc(doc(db, 'projects', id)); await deleteDoc(doc(db, 'finance', id)).catch(() => { }); }, 'تم حذف المشروع'); break;
     case 'rev-edit': S.revEdit[id] = true; S.drafts['r' + id] = (proj && proj.revisionNote) || ''; render(); setTimeout(() => { const t = $('r-' + id); if (t) t.focus(); }, 0); break;
     case 'rev-cancel': delete S.revEdit[id]; delete S.drafts['r' + id]; render(); break;
     case 'rev-save': {
