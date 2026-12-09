@@ -531,7 +531,7 @@ function invoiceHtml(o) {
     `<div class="inv-to"><span>السيد\u00a0/\u00a0السادة</span><b>${nb(o.name)}</b></div>` +
     `<table class="inv-t"><thead><tr><th>#</th><th>المشروع</th><th>التكلفة</th></tr></thead><tbody>${rows}</tbody></table>` +
     `<div class="inv-sum"><div class="r tot"><span>إجمالي\u00a0التكلفة</span><b>${lydn(o.total)}</b></div>${paid}</div>` +
-    `<p class="inv-foot">شكراً\u00a0لتعاملكم\u00a0معنا</p></div>`;
+    `<p class="inv-foot">شكراً\u00a0لتعاملكم\u00a0معنا</p><p class="inv-foot"><b>أكاسيا\u00a0للعمارة</b></p></div>`;
 }
 function openInvoice(key) {
   const list = clientProjectsByKey(key).filter(valOf).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
@@ -616,7 +616,7 @@ function waSent() { try { return JSON.parse(localStorage.getItem(waMonthKey()) |
 function waMark(key) { try { const o = waSent(); o[key] = 1; localStorage.setItem(waMonthKey(), JSON.stringify(o)); } catch (e) { } }
 function waText(key) {
   const b = billInfo(key), name = clientNameByKey(key);
-  return `السلام عليكم ${name}،\nفاتورة مكتب أكاسيا بتاريخ ${todayStr().replace(/-/g, '/')}:\nإجمالي المشاريع: ${lyd(b.total)}\nالمبلغ المستلم: ${lyd(b.paid)}\nالمتبقي: ${lyd(b.rem)}\nشكراً لتعاملكم معنا.`;
+  return `السلام عليكم ${name}،\nفاتورة أكاسيا للعمارة بتاريخ ${todayStr().replace(/-/g, '/')}:\nإجمالي المشاريع: ${lyd(b.total)}\nالمبلغ المستلم: ${lyd(b.paid)}\nالمتبقي: ${lyd(b.rem)}\nشكراً لتعاملكم معنا.`;
 }
 function waOpen(key) {
   const n = waOf(key); if (!n) { toast('أضف رقم واتساب صحيح للزبون من تعديل الزبون', true); return; }
@@ -668,7 +668,7 @@ function repDoc(id) {
     body += `<h3 class="rp-h">${nb('سنة ' + y)}</h3>` + sum([[label, self ? b.value : b.emp]]) + `<p class="muted">${b.n}\u00a0مشروع\u00a0مُسلَّم</p>`;
     body += months(mine, r2 => [String(r2.length), lydn(r2.reduce((x, p) => x + inc(p), 0))], ['الشهر', 'المشاريع', label]);
   }
-  const html = `<div class="inv" style="width:720px"><div class="inv-top"><div class="inv-title"><h1>${nb(title)}</h1><div class="mt"><span>الفترة</span><b>${nb(sub)}</b></div><div class="mt"><span>التاريخ</span><b dir="ltr">${esc(todayStr().replace(/-/g, '/'))}</b></div></div><img class="inv-logo" src="logo.png?v=2" alt="Acacia"></div>${body}<p class="inv-foot">${nb('مكتب أكاسيا')}</p></div>`;
+  const html = `<div class="inv" style="width:720px"><div class="inv-top"><div class="inv-title"><h1>${nb(title)}</h1><div class="mt"><span>الفترة</span><b>${nb(sub)}</b></div><div class="mt"><span>التاريخ</span><b dir="ltr">${esc(todayStr().replace(/-/g, '/'))}</b></div></div><img class="inv-logo" src="logo.png?v=2" alt="Acacia"></div>${body}<p class="inv-foot">${nb('أكاسيا للعمارة')}</p></div>`;
   return { html, file };
 }
 async function repPdf(id, btn) { return htmlPdf(() => repDoc(id), btn); }
@@ -708,7 +708,7 @@ function receiptDoc(eid, list, at) {
   const html = `<div class="inv" style="width:720px"><div class="inv-top"><div class="inv-title"><h1>${nb('سند تسديد أتعاب')}</h1><div class="mt"><span>التاريخ</span><b dir="ltr">${esc(dstr(at))}</b></div></div><img class="inv-logo" src="logo.png?v=2" alt="Acacia"></div>` +
     `<div class="inv-to"><span>${nb('المستلم')}</span><b>${nb(name)}</b></div>` +
     `<table class="inv-t"><thead><tr><th>#</th><th>${nb('المشروع')}</th><th>${nb('الزبون')}</th><th>${nb('الأتعاب')}</th></tr></thead><tbody>${rows}</tbody></table>` +
-    `<div class="inv-sum"><div class="r tot"><span>${nb('إجمالي المسدَّد')}</span><b>${lydn(total)}</b></div></div><p class="inv-foot">${nb('مكتب أكاسيا')}</p></div>`;
+    `<div class="inv-sum"><div class="r tot"><span>${nb('إجمالي المسدَّد')}</span><b>${lydn(total)}</b></div></div><p class="inv-foot">${nb('أكاسيا للعمارة')}</p></div>`;
   return { html, file: 'سند-تسديد-' + name + '-' + dstr(at).replace(/\//g, '-') };
 }
 function renderFinance() {
