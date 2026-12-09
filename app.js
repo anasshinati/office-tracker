@@ -197,7 +197,7 @@ function card(p, mode) {
     h += `<label><span class="sr">الحالة</span><select data-act="status" data-id="${esc(p.id)}">` +
       ORDER.map(k => `<option value="${k}"${k === st ? ' selected' : ''}>${STATUS[k]}</option>`).join('') + '</select></label>';
     if (st !== 'done') h += isWaiting(p) ? `<button class="btn small primary" data-act="test-back" data-id="${esc(p.id)}">وصل الرد · استئناف العد</button>` : `<button class="btn small" data-act="test-sent" data-id="${esc(p.id)}">تم إرسال التست</button>`;
-    if (st === 'review' && !p.finalReq) h += `<button class="btn small primary" data-act="final-ok" data-id="${esc(p.id)}">أعطي فاينال</button>`;
+    if (st === 'review' && !p.finalReq) h += `<button class="btn small final-btn" data-act="final-ok" data-id="${esc(p.id)}">أعطي فاينال</button>`;
     h += `<button class="btn small" data-act="edit" data-id="${esc(p.id)}">تعديل</button>`;
     if (st === 'revision' && !S.revEdit[p.id]) h += `<button class="btn small" data-act="rev-edit" data-id="${esc(p.id)}">${p.revisionNote ? 'تغيير نص التعديلات' : 'اكتب التعديلات'}</button>`;
     if (S.confirmDel === p.id) h += `<button class="btn small danger solid" data-act="del-yes" data-id="${esc(p.id)}">تأكيد الحذف</button><button class="btn small" data-act="del-no">إلغاء</button>`;

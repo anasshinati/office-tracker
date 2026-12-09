@@ -360,3 +360,4 @@ div.rev textarea{color:var(--ink)}
 .cl-pick-r{display:flex;gap:8px;align-items:center}
 .cl-pick-r select{flex:1;min-width:0}
 .cl-pick-r .btn{flex:none;white-space:nowrap}
+.btn.final-btn{background:#0F766E;border-color:#0F766E;color:#fff}
