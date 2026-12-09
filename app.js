@@ -247,24 +247,27 @@ function renderManager() {
   const owedAll = owed(P);
   $('mMoney').hidden = !owedAll;
   $('mMoney').innerHTML = owedAll ? `<span>أتعاب مستحقة للموظفين (مشاريع مكتملة غير مسددة)</span><b>${lyd(owedAll)}</b>` : '';
+  const noneN = P.filter(p => !p.assignee).length;
+  if (S.fStaff === '_none' && !noneN) S.fStaff = 'all';
   {
-    const nAll = P.filter(isActive).length;
-    let opts = `<option value="all"${S.fStaff === 'all' ? ' selected' : ''}>كل الموظفين (${nAll})</option>`;
-    S.staff.forEach(s => {
-      const n = P.filter(p => p.assignee === s.id && isActive(p)).length;
-      opts += `<option value="${esc(s.id)}"${S.fStaff === s.id ? ' selected' : ''}>${esc(s.name)} (${n})</option>`;
-    });
-    { const n = P.filter(p => isSelf(p.assignee) && isActive(p)).length; opts += `<option value="${esc(S.uid)}"${S.fStaff === S.uid ? ' selected' : ''}>أنا (المدير) (${n})</option>`; }
-    const html = `<select id="fStaffSel" aria-label="تصفية حسب الموظف">${opts}</select>`;
+    const t = (v, label, n, col) => `<button class="chip etab" data-act="fstaff" data-v="${esc(v)}" aria-pressed="${S.fStaff === v}"${col ? ` style="--tc:${col}"` : ''}>${esc(label)}<i>${n}</i></button>`;
+    let tabs = t('all', 'الكل', P.filter(isActive).length);
+    S.staff.forEach(s => { tabs += t(s.id, s.name, P.filter(p => p.assignee === s.id && isActive(p)).length, colorOf(s.id)); });
+    tabs += t(S.uid, 'أنا (المدير)', P.filter(p => isSelf(p.assignee) && isActive(p)).length, colorOf(S.uid));
+    if (noneN) tabs += t('_none', 'بدون موظف', P.filter(p => !p.assignee && isActive(p)).length);
     const box = $('staffChips');
-    if (box.dataset.h !== html) { box.innerHTML = html; box.dataset.h = html; }
+    if (box.dataset.h !== tabs) { box.innerHTML = tabs; box.dataset.h = tabs; }
   }
-  const base = S.fStaff === 'all' ? P : P.filter(p => p.assignee === S.fStaff);
+  const base = S.fStaff === 'all' ? P : (S.fStaff === '_none' ? P.filter(p => !p.assignee) : P.filter(p => p.assignee === S.fStaff));
   statusChips(base, $('statusChips'));
   const list = byStatus(base).slice().sort(sortP);
   if (!P.length) $('mList').innerHTML = '<div class="empty"><strong>ما فيه مشاريع بعد</strong>أضف موظفيك من تبويب «الموظفون»، ثم اضغط «+ مشروع جديد» وأسنده لواحد منهم.</div>';
   else if (!list.length) $('mList').innerHTML = '<div class="empty">ما فيه مشاريع في هذه القائمة.</div>';
-  else {
+  else if (S.fStaff !== 'all') {
+    const all = base, sid = S.fStaff === '_none' ? '' : S.fStaff, name = sid ? (isSelf(sid) ? 'أنا (المدير)' : staffName(sid)) : 'بدون موظف';
+    const nAct = all.filter(isActive).length, nLate = all.filter(isLate).length, due = owed(all);
+    $('mList').innerHTML = `<div class="etab-sum" style="--gc:${colorOf(sid)}"><b>${esc(name)}</b><small>${nAct} مشروع نشط${nLate ? ` · <i class="lt">${nLate} متأخر</i>` : ''}${due ? ` · مستحق له ${lyd(due)}` : ''}</small></div><div class="glist flat">${list.map(p => card(p, 'm')).join('')}</div>`;
+  } else {
     // تجميع المشاريع حسب الموظف: كل موظف له قسم خاص
     const ids = S.staff.map(s => s.id);
     const extra = [...new Set(list.map(p => p.assignee || '').filter(id => !ids.includes(id)))];

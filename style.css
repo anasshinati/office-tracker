@@ -367,3 +367,9 @@ div.rev textarea{color:var(--ink)}
 .pm-list{position:absolute;left:0;top:calc(100% + 6px);z-index:20;display:flex;flex-direction:column;gap:6px;min-width:150px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px;box-shadow:0 8px 24px rgba(0,0,0,.18)}
 .pm-list .btn{width:100%}
 .pm-q{font-size:.85rem;font-weight:600;padding:2px 4px}
+
+.etab[style]::before{content:'';display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--tc);margin-inline-end:7px}
+.etab-sum{display:flex;flex-direction:column;border-inline-start:4px solid var(--gc);padding:4px 10px;margin:4px 0 10px}
+.etab-sum small{color:var(--muted)}
+.glist.flat{gap:12px;padding-inline-start:0;border-inline-start:0}
+.etab i{margin-inline-start:6px;font-style:normal;opacity:.75}
