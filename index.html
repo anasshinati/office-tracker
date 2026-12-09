@@ -151,7 +151,8 @@
             <div class="full form-acts" style="margin-top:0"><button class="btn primary" type="submit" id="btnPay">حفظ الدفعة</button><button class="btn" type="button" data-act="cpay-cancel">إلغاء</button></div>
           </div>
         </form>
-        <form id="clientForm" class="panel">
+        <div class="panel cl-pick"><label for="clientPick">اختر الزبون</label><div class="cl-pick-r"><select id="clientPick"></select><button class="btn" type="button" data-act="client-new">+ زبون جديد</button></div></div>
+        <form id="clientForm" class="panel" hidden>
           <h2 id="clientFormTitle">إضافة زبون</h2>
           <div class="grid">
             <div class="fld full"><label for="cName">اسم الزبون</label><input id="cName" maxlength="80" required></div>

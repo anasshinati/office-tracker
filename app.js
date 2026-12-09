@@ -17,7 +17,7 @@ const PALETTE_NAMES = ['أزرق', 'أخضر', 'برتقالي', 'بنفسجي',
 
 const S = {
   uid: null, manager: false, me: null, projects: [], staff: [], pLoaded: false, sLoaded: false,
-  tab: 'projects', rM: new Date().getMonth(), rOpen: {}, fSel: new Set(), fConfirm: null, fLast: null, rY: new Date().getFullYear(), fStaff: 'all', fStatus: 'active', editing: null, confirmDel: null, confirmStaff: null, confirmPay: null, revEdit: {}, clients: [], editingClient: null, confirmClient: null, collapsed: {}, colorPick: null,
+  tab: 'projects', rM: new Date().getMonth(), clSel: '', clForm: false, rOpen: {}, fSel: new Set(), fConfirm: null, fLast: null, rY: new Date().getFullYear(), fStaff: 'all', fStatus: 'active', editing: null, confirmDel: null, confirmStaff: null, confirmPay: null, revEdit: {}, clients: [], editingClient: null, confirmClient: null, collapsed: {}, colorPick: null,
   noteEdit: {}, drafts: {}, pending: false, subs: [], fin: {}, clOpen: {}, clInc: {}, clNote: {}, pay: [], payFor: null, confirmCPay: null, inv: null
 };
 
@@ -431,18 +431,27 @@ function renderClients() {
   S.projects.filter(p => !(p.clientId && ids.has(p.clientId))).forEach(p => { const k = (p.client || '').trim() || '—'; (loose[k] = loose[k] || []).push(p); });
   const looseKeys = Object.keys(loose).sort((a, b) => a.localeCompare(b, 'ar'));
   if (!cl.length && !looseKeys.length) { el.innerHTML = '<div class="empty"><strong>ما سجلت أي زبون بعد</strong>سجّل الزبائن الثابتين مع ملاحظاتهم، وتظهر تلقائياً للموظف في كل مشروع لهذا الزبون.</div>'; fillClients(); return; }
-  let h = cl.map(c => {
-    const mine = S.projects.filter(p => p.clientId === c.id);
+  const keys = cl.map(c => 'c:' + c.id).concat(looseKeys.map(k => 'u:' + k));
+  if (!keys.includes(S.clSel)) S.clSel = '';
+  const opts = (cl.length ? '<optgroup label="الزبائن المسجلون">' + cl.map(c => `<option value="c:${esc(c.id)}">${esc(c.name)}</option>`).join('') + '</optgroup>' : '') +
+    (looseKeys.length ? '<optgroup label="غير مسجلين">' + looseKeys.map(k => `<option value="u:${esc(k)}">${k === '—' ? 'بدون اسم زبون' : esc(k)}</option>`).join('') + '</optgroup>' : '');
+  const pick = $('clientPick'), ph = '<option value="">— اختر زبوناً —</option>' + opts;
+  if (pick.dataset.h !== ph) { pick.innerHTML = ph; pick.dataset.h = ph; }
+  pick.value = S.clSel;
+  $('clientForm').hidden = !(S.clForm || S.editingClient);
+  let h = '';
+  if (!S.clSel) h = '<div class="empty"><strong>اختر زبوناً من القائمة</strong>تظهر هنا مدفوعاته والمتبقي والفاتورة ومشاريعه وملاحظاته.</div>';
+  else if (S.clSel.startsWith('c:')) {
+    const c = cl.find(x => 'c:' + x.id === S.clSel), mine = S.projects.filter(p => p.clientId === c.id);
     const del = S.confirmClient === c.id
       ? `<button class="btn small danger solid" data-act="client-yes" data-id="${esc(c.id)}">تأكيد الحذف</button><button class="btn small" data-act="client-no">إلغاء</button>`
       : `<button class="btn small danger" data-act="client-del" data-id="${esc(c.id)}">حذف</button>`;
     const extra = (c.notes ? `<p class="cnotes">${esc(c.notes)}</p>` : '<p class="muted">بدون ملاحظات.</p>') +
       `<div class="acts"><button class="btn small" data-act="client-edit" data-id="${esc(c.id)}">تعديل</button>${del}</div>`;
-    return clientGroup('c:' + c.id, c.name, mine, extra);
-  }).join('');
-  if (looseKeys.length) {
-    h += '<h2 class="sec-h">زبائن غير مسجلين</h2><p class="muted" style="margin:-6px 0 4px">مشاريع كتبت لها اسم الزبون يدوياً. سجّل الزبون هنا ليظهر باسمه ويحصل على ملاحظات ثابتة.</p>';
-    h += looseKeys.map(k => clientGroup('u:' + k, k === '—' ? 'بدون اسم زبون' : k, loose[k], '')).join('');
+    h = clientGroup(S.clSel, c.name, mine, extra);
+  } else {
+    const k = S.clSel.slice(2);
+    h = '<p class="muted" style="margin:0 0 6px">زبون غير مسجل (كتبت اسمه يدوياً في المشاريع). سجّله من زر «+ زبون جديد» ليحصل على ملاحظات ثابتة ورقم واتساب.</p>' + clientGroup(S.clSel, k === '—' ? 'بدون اسم زبون' : k, loose[k] || [], '');
   }
   el.innerHTML = h;
   fillClients();
@@ -542,6 +551,7 @@ function paintInvoice() {
 ['invNo', 'invDate', 'invPaid'].forEach(id => $(id).addEventListener('input', paintInvoice));
 $('invPick').addEventListener('change', e => { const id = e.target.dataset && e.target.dataset.inv; if (!id || !S.inv) return; e.target.checked ? S.inv.ids.add(id) : S.inv.ids.delete(id); paintInvoice(); });
 $('staffChips').addEventListener('change', e => { if (e.target && e.target.id === 'fStaffSel') { S.fStaff = e.target.value; render(); } });
+$('clientPick').addEventListener('change', e => { S.clSel = e.target.value; render(); });
 $('finance').addEventListener('change', e => { const id = e.target.dataset && e.target.dataset.fsel; if (!id) return; e.target.checked ? S.fSel.add(id) : S.fSel.delete(id); S.fConfirm = null; render(); });
 $('reports').addEventListener('change', e => { if (e.target.id === 'repM') S.rM = +e.target.value; else if (e.target.id === 'repY') S.rY = +e.target.value; else return; render(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.inv) closeInvoice(); });
@@ -825,7 +835,7 @@ document.addEventListener('focusout', () => { if (S.pending) { S.pending = false
 function stopSubs() { S.subs.forEach(u => { try { u(); } catch (e) { } }); S.subs = []; }
 function resetState() {
   stopSubs();
-  Object.assign(S, { uid: null, manager: false, me: null, projects: [], staff: [], pLoaded: false, sLoaded: false, tab: 'projects', rM: new Date().getMonth(), rOpen: {}, fSel: new Set(), fConfirm: null, fLast: null, rY: new Date().getFullYear(), fStaff: 'all', fStatus: 'active', editing: null, confirmDel: null, confirmStaff: null, confirmPay: null, revEdit: {}, clients: [], editingClient: null, confirmClient: null, collapsed: {}, colorPick: null, noteEdit: {}, drafts: {}, fin: {}, pay: [], payFor: null, confirmCPay: null, inv: null });
+  Object.assign(S, { uid: null, manager: false, me: null, projects: [], staff: [], pLoaded: false, sLoaded: false, tab: 'projects', rM: new Date().getMonth(), clSel: '', clForm: false, rOpen: {}, fSel: new Set(), fConfirm: null, fLast: null, rY: new Date().getFullYear(), fStaff: 'all', fStatus: 'active', editing: null, confirmDel: null, confirmStaff: null, confirmPay: null, revEdit: {}, clients: [], editingClient: null, confirmClient: null, collapsed: {}, colorPick: null, noteEdit: {}, drafts: {}, fin: {}, pay: [], payFor: null, confirmCPay: null, inv: null });
   closeForm();
 }
 function startApp() {
@@ -929,11 +939,12 @@ document.addEventListener('click', e => {
     case 'unpay': run(() => updateDoc(doc(db, 'projects', id), { paid: false, paidAt: 0, updatedAt: Date.now() }), 'تم إلغاء التسديد'); break;
     case 'client-edit': {
       const c = S.clients.find(x => x.id === id); if (!c) break;
-      S.editingClient = id; $('cName').value = c.name || ''; $('cNotes').value = c.notes || ''; $('cPhone').value = c.phone || '';
+      S.editingClient = id; S.clSel = 'c:' + id; $('cName').value = c.name || ''; $('cNotes').value = c.notes || ''; $('cPhone').value = c.phone || '';
       $('clientFormTitle').textContent = 'تعديل زبون';
-      $('clientForm').scrollIntoView({ behavior: 'smooth', block: 'start' }); $('cName').focus({ preventScroll: true }); break;
+      render(); $('clientForm').scrollIntoView({ behavior: 'smooth', block: 'start' }); $('cName').focus({ preventScroll: true }); break;
     }
-    case 'client-cancel': S.editingClient = null; $('clientForm').reset(); $('clientFormTitle').textContent = 'إضافة زبون'; break;
+    case 'client-new': S.clForm = true; S.editingClient = null; $('clientForm').reset(); $('clientFormTitle').textContent = 'إضافة زبون'; render(); $('cName').focus(); break;
+    case 'client-cancel': S.clForm = false; S.editingClient = null; $('clientForm').reset(); $('clientFormTitle').textContent = 'إضافة زبون'; break;
     case 'client-del': S.confirmClient = id; render(); break;
     case 'client-no': S.confirmClient = null; render(); break;
     case 'client-yes': {
@@ -1108,7 +1119,7 @@ $('clientForm').addEventListener('submit', async e => {
     if (n) await batch.commit();
   }, editing ? 'تم حفظ الزبون وتحديث مشاريعه الحالية' : 'تمت إضافة الزبون');
   btn.disabled = false;
-  if (ok) { S.editingClient = null; $('clientForm').reset(); $('clientFormTitle').textContent = 'إضافة زبون'; }
+  if (ok) { S.clForm = false; S.editingClient = null; $('clientForm').reset(); $('clientFormTitle').textContent = 'إضافة زبون'; }
 });
 
 let secAuth = null;

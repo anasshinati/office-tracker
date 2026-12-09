@@ -355,3 +355,8 @@ div.rev textarea{color:var(--ink)}
 
 .finalb{background:#0F766E;color:#fff;border-radius:999px;padding:2px 10px;font-size:.8rem;font-weight:600}
 .rev.final{background:#E1F2EF;color:#0b4f49}
+
+.cl-pick label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+.cl-pick-r{display:flex;gap:8px;align-items:center}
+.cl-pick-r select{flex:1;min-width:0}
+.cl-pick-r .btn{flex:none;white-space:nowrap}
