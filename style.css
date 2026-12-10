@@ -373,3 +373,18 @@ div.rev textarea{color:var(--ink)}
 .etab-sum small{color:var(--muted)}
 .glist.flat{gap:12px;padding-inline-start:0;border-inline-start:0}
 .etab i{margin-inline-start:6px;font-style:normal;opacity:.75}
+
+.btabs{display:flex;align-items:flex-end;overflow-x:auto;scrollbar-width:none;border-bottom:4px solid var(--tc,#434343);padding-top:6px;margin-bottom:10px}
+.btabs::-webkit-scrollbar{display:none}
+.btab{flex:none;display:flex;align-items:center;gap:8px;border:0;cursor:pointer;color:#fff;background:var(--tc);opacity:.62;font:inherit;padding:8px 14px 8px 12px;min-height:46px;border-radius:14px 14px 0 0;margin-inline-start:-12px;position:relative;text-align:start;transition:opacity .15s}
+.btab:first-child{margin-inline-start:0}
+.btab.on{opacity:1;z-index:3;padding-top:12px;min-height:56px}
+.btab .av{width:30px;height:30px;font-size:.9rem;background:rgba(255,255,255,.28);color:#fff;flex:none}
+.btab .bt{display:flex;flex-direction:column;line-height:1.3;white-space:nowrap}
+.btab small{font-size:.75rem;opacity:.92}
+.btab .lt{background:#fff;color:#b4330b;border-radius:99px;padding:0 6px;font-style:normal;font-weight:700}
+.glist.tabbed{border-inline-start:4px solid var(--gc,var(--line));padding-inline-start:10px;margin-top:4px}
+
+.btab:not(.on){padding:6px 10px 6px 8px;min-height:42px}
+.btab:not(.on) .av{width:24px;height:24px;font-size:.75rem}
+.btab:not(.on) small{font-size:.7rem}

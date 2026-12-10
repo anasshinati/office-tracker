@@ -250,13 +250,19 @@ function renderManager() {
   const noneN = P.filter(p => !p.assignee).length;
   if (S.fStaff === '_none' && !noneN) S.fStaff = 'all';
   {
-    const t = (v, label, n, col) => `<button class="chip etab" data-act="fstaff" data-v="${esc(v)}" aria-pressed="${S.fStaff === v}"${col ? ` style="--tc:${col}"` : ''}>${esc(label)}<i>${n}</i></button>`;
-    let tabs = t('all', 'الكل', P.filter(isActive).length);
-    S.staff.forEach(s => { tabs += t(s.id, s.name, P.filter(p => p.assignee === s.id && isActive(p)).length, colorOf(s.id)); });
-    tabs += t(S.uid, 'أنا (المدير)', P.filter(p => isSelf(p.assignee) && isActive(p)).length, colorOf(S.uid));
-    if (noneN) tabs += t('_none', 'بدون موظف', P.filter(p => !p.assignee && isActive(p)).length);
+    const t = (v, label, ini, col, list) => {
+      const on = S.fStaff === v, n = list.filter(isActive).length, late = list.filter(isLate).length, due = owed(list);
+      const more = on ? (late ? ` · <i class="lt">${late} متأخر</i>` : '') + (due ? ` · مستحق له ${lyd(due)}` : '') : '';
+      return `<button class="btab${on ? ' on' : ''}" role="tab" data-act="fstaff" data-v="${esc(v)}" aria-selected="${on}" style="--tc:${col}"><span class="av" aria-hidden="true">${esc(ini)}</span><span class="bt"><b>${esc(label)}</b><small>${n} مشروع نشط${more}</small></span></button>`;
+    };
+    let tabs = t('all', 'الكل', 'ك', '#434343', P);
+    S.staff.forEach(s => { tabs += t(s.id, s.name, (s.name || '?').trim().charAt(0), colorOf(s.id), P.filter(p => p.assignee === s.id)); });
+    tabs += t(S.uid, 'أنا (المدير)', 'أ', colorOf(S.uid), P.filter(p => isSelf(p.assignee)));
+    if (noneN) tabs += t('_none', 'بدون موظف', '؟', '#8a8a8a', P.filter(p => !p.assignee));
     const box = $('staffChips');
+    box.style.setProperty('--tc', S.fStaff === 'all' ? '#434343' : (S.fStaff === '_none' ? '#8a8a8a' : colorOf(S.fStaff)));
     if (box.dataset.h !== tabs) { box.innerHTML = tabs; box.dataset.h = tabs; }
+    if (box.dataset.sel !== S.fStaff) { box.dataset.sel = S.fStaff; const on = box.querySelector('.btab.on'); if (on) box.scrollTo({ left: on.offsetLeft - (box.clientWidth - on.offsetWidth) / 2, behavior: 'auto' }); }
   }
   const base = S.fStaff === 'all' ? P : (S.fStaff === '_none' ? P.filter(p => !p.assignee) : P.filter(p => p.assignee === S.fStaff));
   statusChips(base, $('statusChips'));
@@ -264,9 +270,7 @@ function renderManager() {
   if (!P.length) $('mList').innerHTML = '<div class="empty"><strong>ما فيه مشاريع بعد</strong>أضف موظفيك من تبويب «الموظفون»، ثم اضغط «+ مشروع جديد» وأسنده لواحد منهم.</div>';
   else if (!list.length) $('mList').innerHTML = '<div class="empty">ما فيه مشاريع في هذه القائمة.</div>';
   else if (S.fStaff !== 'all') {
-    const all = base, sid = S.fStaff === '_none' ? '' : S.fStaff, name = sid ? (isSelf(sid) ? 'أنا (المدير)' : staffName(sid)) : 'بدون موظف';
-    const nAct = all.filter(isActive).length, nLate = all.filter(isLate).length, due = owed(all);
-    $('mList').innerHTML = `<div class="etab-sum" style="--gc:${colorOf(sid)}"><b>${esc(name)}</b><small>${nAct} مشروع نشط${nLate ? ` · <i class="lt">${nLate} متأخر</i>` : ''}${due ? ` · مستحق له ${lyd(due)}` : ''}</small></div><div class="glist flat">${list.map(p => card(p, 'm')).join('')}</div>`;
+    $('mList').innerHTML = `<div class="glist tabbed" style="--gc:${S.fStaff === '_none' ? '#8a8a8a' : colorOf(S.fStaff)}">${list.map(p => card(p, 'm')).join('')}</div>`;
   } else {
     // تجميع المشاريع حسب الموظف: كل موظف له قسم خاص
     const ids = S.staff.map(s => s.id);
