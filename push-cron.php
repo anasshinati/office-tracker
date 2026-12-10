@@ -62,17 +62,23 @@ function run_reminders($send = null) {
         $key = $id . '|' . $target;
         if (isset($state[$key])) continue;
         list($pc, $pd) = http_json('GET', $db . '/push/' . rawurlencode($uid), null, $token);
-        if ($pc !== 200 || empty($pd['fields']['sub']['stringValue'])) { logl('لا يوجد اشتراك إشعارات للموظف في مشروع ' . fstr($f, 'name')); continue; }
-        $sub = json_decode($pd['fields']['sub']['stringValue'], true);
+        $subs = [];
+        foreach (($pd['fields']['subs']['mapValue']['fields'] ?? []) as $v) { $j = json_decode($v['stringValue'] ?? '', true); if (is_array($j) && !empty($j['endpoint'])) $subs[$j['endpoint']] = $j; }
+        if (!empty($pd['fields']['sub']['stringValue'])) { $j = json_decode($pd['fields']['sub']['stringValue'], true); if (is_array($j) && !empty($j['endpoint'])) $subs[$j['endpoint']] = $j; }
+        if ($pc !== 200 || !$subs) { logl('لا يوجد اشتراك إشعارات للموظف في مشروع ' . fstr($f, 'name')); continue; }
         $client = fstr($f, 'client');
         $payload = json_encode([
             'title' => '🔴 متبقي يومين 🔴', 'body' => fstr($f, 'name') . ($client !== '' ? ' · ' . $client : ''),
             'tag' => 'due-' . $id, 'icon' => 'icons/n-due.png', 'url' => './',
         ], JSON_UNESCAPED_UNICODE);
         if ($dry) { logl('(تجربة) سيُرسل: ' . $payload); continue; }
-        try { $r = $send($sub, $payload); } catch (Exception $e) { logl('فشل الإرسال: ' . $e->getMessage()); continue; }
-        if ($r['code'] >= 200 && $r['code'] < 300) { $state[$key] = time(); $sent++; logl('أُرسل تذكير: ' . fstr($f, 'name')); }
-        else logl('رفضت خدمة الإشعارات (' . $r['code'] . ') لمشروع ' . fstr($f, 'name') . ' ' . $r['resp']);
+        $okAny = false;
+        foreach ($subs as $sub) {
+            try { $r = $send($sub, $payload); } catch (Exception $e) { logl('فشل الإرسال: ' . $e->getMessage()); continue; }
+            if ($r['code'] >= 200 && $r['code'] < 300) $okAny = true;
+            else logl('رفضت خدمة الإشعارات (' . $r['code'] . ') لمشروع ' . fstr($f, 'name') . ' ' . $r['resp']);
+        }
+        if ($okAny) { $state[$key] = time(); $sent++; logl('أُرسل تذكير: ' . fstr($f, 'name')); }
     }
     if (!$dry) @file_put_contents($stateFile, json_encode($state));
     logl('تم. عدد التذكيرات: ' . $sent);

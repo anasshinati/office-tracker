@@ -1,7 +1,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, signOut }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot, query, where, serverTimestamp, writeBatch }
+import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot, query, where, serverTimestamp, writeBatch, deleteField }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
 
@@ -758,7 +758,16 @@ const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in win
 const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const urlB64 = b => { const p = '='.repeat((4 - b.length % 4) % 4), r = atob((b + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(r, c => c.charCodeAt(0)); };
-async function savePushSub(sub) { await setDoc(doc(db, 'push', S.uid), { sub: JSON.stringify(sub), updatedAt: Date.now() }); }
+// كل جهاز له مفتاح خاص به داخل وثيقة المستخدم، فيعمل الإشعار على الجوال والكمبيوتر معاً
+const epKey = ep => { let h1 = 0xdeadbeef, h2 = 0x41c6ce57; for (let i = 0; i < ep.length; i++) { const c = ep.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); } h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909); h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909); return 'd' + (h2 >>> 0).toString(16) + (h1 >>> 0).toString(16); };
+async function savePushSub(sub) {
+  const ref = doc(db, 'push', S.uid), k = epKey(sub.endpoint), js = JSON.stringify(sub), now = Date.now();
+  await setDoc(ref, { subs: { [k]: js }, subsAt: { [k]: now }, sub: js, updatedAt: now }, { merge: true });
+  try { // احتفظ بآخر 5 أجهزة فقط
+    const d = (await getDoc(ref)).data() || {}, at = d.subsAt || {}, keys = Object.keys(d.subs || {});
+    if (keys.length > 5) { const old = keys.sort((a, b) => (at[a] || 0) - (at[b] || 0)).slice(0, keys.length - 5), u = {}; old.forEach(x => { u['subs.' + x] = deleteField(); u['subsAt.' + x] = deleteField(); }); await updateDoc(ref, u); }
+  } catch (e) { }
+}
 async function paintPush() {
   const box = $('pushBox'); if (!box) return;
   if (!pushSupported()) {
@@ -790,17 +799,20 @@ async function notifyUser(uid, title, body, tag, kind) {
   try {
     const snap = await getDoc(doc(db, 'push', uid));
     if (!snap.exists()) { if (S.manager) toast('الإشعار لم يُرسل: الموظف لم يفعّل الإشعارات على جهازه.', true); return; }
-    const subObj = JSON.parse(snap.data().sub);
+    const d = snap.data(), all = new Map();
+    Object.values(d.subs || {}).concat(d.sub ? [d.sub] : []).forEach(js => { try { const o = JSON.parse(js); if (o && o.endpoint) all.set(o.endpoint, o); } catch (e) { } });
     // لا ترسل إشعاراً لنفس الجهاز اللي تعمل منه الآن
-    try { const reg = await navigator.serviceWorker.ready, mine = await reg.pushManager.getSubscription(); if (mine && mine.endpoint === subObj.endpoint) { if (S.manager) toast('الإشعار لم يُرسل: جهاز الموظف هو نفس جهازك.', true); return; } } catch (e) { }
+    let mineEp = ''; try { const reg = await navigator.serviceWorker.ready, mine = await reg.pushManager.getSubscription(); if (mine) mineEp = mine.endpoint; } catch (e) { }
+    const targets = [...all.values()].filter(o => o.endpoint !== mineEp);
+    if (!targets.length) { if (S.manager) toast(all.size ? 'الإشعار لم يُرسل: جهاز الموظف هو نفس جهازك.' : 'الإشعار لم يُرسل: الموظف لم يفعّل الإشعارات على جهازه.', true); return; }
     const token = await auth.currentUser.getIdToken();
-    const r = await fetch('push.php', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token, subscription: subObj, title, body, tag, kind }) });
-    const j = await r.json().catch(() => ({}));
-    if (!j.ok) {
-      console.error(j); if (j.gone) deleteDoc(doc(db, 'push', uid)).catch(() => { });
-      if (S.manager) toast('تعذر إرسال الإشعار (' + (j.gone ? 'جهاز الموظف لم يعد مسجلاً، يفعّل الإشعارات من جديد' : (j.error || j.status || r.status)) + ')', true);
-    }
+    const res = await Promise.all(targets.map(async subObj => {
+      try {
+        const r = await fetch('push.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token, subscription: subObj, title, body, tag, kind }) });
+        const j = await r.json().catch(() => ({})); if (!j.ok) console.error(j); return j.ok ? '' : (j.gone ? 'جهاز لم يعد مسجلاً' : (j.error || j.status || r.status));
+      } catch (e) { console.error(e); return e.message || 'خطأ'; }
+    }));
+    if (S.manager && res.every(x => x)) toast('تعذر إرسال الإشعار (' + res[0] + ')', true);
   } catch (e) { console.error(e); if (S.manager) toast('تعذر إرسال الإشعار: ' + (e.message || e), true); }
 }
 const notifyAssignee = (uid, name, due) => notifyUser(uid, 'مشروع جديد', name + (due ? ' · التسليم ' + due : ''), 'new-' + name, 'new');
@@ -902,8 +914,14 @@ document.addEventListener('click', e => {
     case 'logout': (async () => {
       // اربط الإشعارات بالحساب فقط: عند الخروج يُفصل هذا الجهاز عن الحساب
       try {
-        await deleteDoc(doc(db, 'push', S.uid)).catch(() => { });
-        if (pushSupported()) { const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription(); if (sub) await sub.unsubscribe(); }
+        if (pushSupported()) {
+          const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
+          if (sub) {
+            const k = epKey(sub.endpoint), ref = doc(db, 'push', S.uid), snap = await getDoc(ref).catch(() => null);
+            if (snap && snap.exists()) { let legacyMine = false; try { legacyMine = JSON.parse(snap.data().sub || '{}').endpoint === sub.endpoint; } catch (e) { } await updateDoc(ref, { ['subs.' + k]: deleteField(), ['subsAt.' + k]: deleteField(), ...(legacyMine ? { sub: deleteField() } : {}) }).catch(() => { }); }
+            await sub.unsubscribe();
+          }
+        }
       } catch (e) { console.error(e); }
       await signOut(auth); resetState(); show('login');
     })(); break;
