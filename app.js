@@ -182,6 +182,7 @@ function card(p, mode) {
     if (mode === 'm' && S.revEdit[p.id]) {
       const rv = S.drafts['r' + p.id] != null ? S.drafts['r' + p.id] : (p.revisionNote || '');
       h += `<div class="rev"><label class="lbl" for="r-${esc(p.id)}">ما المطلوب تعديله؟ (يظهر للموظف)</label><textarea id="r-${esc(p.id)}" data-act="rdraft" data-id="${esc(p.id)}" maxlength="1500" placeholder="مثال: غيّر الإضاءة في الصالة، وزِد زاوية الواجهة الجانبية…">${esc(rv)}</textarea>` +
+        `<div class="acts" style="border:0;padding:0;margin:0 0 8px"><button class="btn small" data-act="rev-wa" data-id="${esc(p.id)}">تم إرسال التعديلات على الواتس أب</button></div>` +
         `<div class="acts" style="border:0;padding:0;margin:0"><button class="btn small primary" data-act="rev-save" data-id="${esc(p.id)}">حفظ التعديلات المطلوبة</button><button class="btn small" data-act="rev-cancel" data-id="${esc(p.id)}">لاحقاً</button></div></div>`;
     } else if (p.revisionNote) h += `<p class="rev"><span class="lbl">التعديلات المطلوبة</span>${esc(p.revisionNote)}</p>`;
     else if (mode === 'm') h += `<p class="rev"><span class="lbl">التعديلات المطلوبة</span>لم تكتب التفاصيل بعد.</p>`;
@@ -954,6 +955,7 @@ document.addEventListener('click', e => {
     case 'del-no': S.confirmDel = null; S.menuFor = null; render(); break;
     case 'del-yes': S.confirmDel = null; S.menuFor = null; run(async () => { await deleteDoc(doc(db, 'projects', id)); await deleteDoc(doc(db, 'finance', id)).catch(() => { }); }, 'تم حذف المشروع'); break;
     case 'rev-edit': S.revEdit[id] = true; S.drafts['r' + id] = (proj && proj.revisionNote) || ''; render(); setTimeout(() => { const t = $('r-' + id); if (t) t.focus(); }, 0); break;
+    case 'rev-wa': { const msg = 'تم إرسال التعديلات على الواتس أب', cur = (S.drafts['r' + id] || '').trim(); if (!cur.includes(msg)) S.drafts['r' + id] = cur ? cur + '\n' + msg : msg; render(); setTimeout(() => { const t = $('r-' + id); if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); } }, 0); break; }
     case 'rev-cancel': delete S.revEdit[id]; delete S.drafts['r' + id]; render(); break;
     case 'rev-save': {
       const txt = (S.drafts['r' + id] || '').trim();
