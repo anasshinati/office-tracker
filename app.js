@@ -198,7 +198,7 @@ function card(p, mode) {
     h += `<label><span class="sr">الحالة</span><select data-act="status" data-id="${esc(p.id)}">` +
       ORDER.map(k => `<option value="${k}"${k === st ? ' selected' : ''}>${STATUS[k]}</option>`).join('') + '</select></label>';
     if (st !== 'done') h += isWaiting(p) ? `<button class="btn small primary" data-act="test-back" data-id="${esc(p.id)}">وصل الرد · استئناف العد</button>` : `<button class="btn small" data-act="test-sent" data-id="${esc(p.id)}">تم إرسال التست</button>`;
-    if (st === 'review' && !p.finalReq) h += `<button class="btn small final-btn" data-act="final-ok" data-id="${esc(p.id)}">أعطي فاينال</button>`;
+    if ((st === 'review' || isWaiting(p)) && !p.finalReq) h += `<button class="btn small final-btn" data-act="final-ok" data-id="${esc(p.id)}">أعطي فاينال</button>`;
     if (st === 'revision' && !S.revEdit[p.id]) h += `<button class="btn small" data-act="rev-edit" data-id="${esc(p.id)}">${p.revisionNote ? 'تغيير نص التعديلات' : 'اكتب التعديلات'}</button>`;
     const pencil = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
     const mopen = S.menuFor === p.id;
@@ -1005,7 +1005,10 @@ document.addEventListener('click', e => {
     }
     case 'staff-yes': S.confirmStaff = null; run(() => deleteDoc(doc(db, 'users', id)), 'تمت إزالة الموظف'); break;
     case 'final-ok': { const pj = S.projects.find(x => x.id === id); if (!pj) break;
-      run(() => updateDoc(doc(db, 'projects', id), { status: 'doing', finalReq: true, finalAt: Date.now(), updatedAt: Date.now() }), 'تم — طُلب الفاينال من الموظف').then(ok => { if (ok && pj.assignee && !isSelf(pj.assignee)) notifyUser(pj.assignee, 'أعطِ الفاينال: ' + (pj.name || '') + (pj.client ? ' · ' + pj.client : ''), 'الزبون ما عنده ملاحظات، جهّز الفاينال', 'final-' + id, 'final'); }); break; }
+      const upd = { status: 'doing', finalReq: true, finalAt: Date.now(), updatedAt: Date.now() };
+      // لو كان العد متوقفاً بانتظار رد الشركة: يُستأنف العد مع الفاينال في نفس الوقت
+      if (isWaiting(pj)) { const w = testDays(pj), rem = (Number(pj.testRem) || 0) + testBonus(w); upd.testAt = 0; upd.testRem = 0; if (pj.due) { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + rem); upd.due = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); } }
+      run(() => updateDoc(doc(db, 'projects', id), upd), isWaiting(pj) ? 'تم — استؤنف العد وطُلب الفاينال' : 'تم — طُلب الفاينال من الموظف').then(ok => { if (ok && pj.assignee && !isSelf(pj.assignee)) notifyUser(pj.assignee, 'أعطِ الفاينال: ' + (pj.name || '') + (pj.client ? ' · ' + pj.client : ''), 'الزبون ما عنده ملاحظات، جهّز الفاينال', 'final-' + id, 'final'); }); break; }
     case 'test-sent': { const p = S.projects.find(x => x.id === id); if (!p) break; const di = parseD(p.due) ? dueInfo(p) : null; run(() => updateDoc(doc(db, 'projects', id), { testAt: Date.now(), testRem: di ? di.diff : 0, updatedAt: Date.now() }), 'تم تسجيل إرسال التست — توقّف العد'); break; }
     case 'test-back': {
       const p = S.projects.find(x => x.id === id); if (!p) break;
