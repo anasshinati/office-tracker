@@ -198,7 +198,7 @@ function card(p, mode) {
     h += `<label><span class="sr">الحالة</span><select data-act="status" data-id="${esc(p.id)}">` +
       ORDER.map(k => `<option value="${k}"${k === st ? ' selected' : ''}>${STATUS[k]}</option>`).join('') + '</select></label>';
     if (st !== 'done') h += isWaiting(p) ? `<button class="btn small primary" data-act="test-back" data-id="${esc(p.id)}">وصل الرد · استئناف العد</button>` : `<button class="btn small" data-act="test-sent" data-id="${esc(p.id)}">تم إرسال التست</button>`;
-    if ((st === 'review' || isWaiting(p)) && !p.finalReq) h += `<button class="btn small final-btn" data-act="final-ok" data-id="${esc(p.id)}">أعطي فاينال</button>`;
+    if ((st === 'review' || st === 'revision' || isWaiting(p)) && !p.finalReq) h += `<button class="btn small final-btn" data-act="final-ok" data-id="${esc(p.id)}">أعطي فاينال</button>`;
     if (st === 'revision' && !S.revEdit[p.id]) h += `<button class="btn small" data-act="rev-edit" data-id="${esc(p.id)}">${p.revisionNote ? 'تغيير نص التعديلات' : 'اكتب التعديلات'}</button>`;
     const pencil = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
     const mopen = S.menuFor === p.id;
